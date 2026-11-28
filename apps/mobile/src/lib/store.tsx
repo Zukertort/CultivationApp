@@ -4,7 +4,7 @@
  * never holds an event the rules reject. Random outcomes an event earns are
  * rolled right after it by the temporary on-device roller (./roller).
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import * as Crypto from "expo-crypto";
 import { useSQLiteContext } from "expo-sqlite";
@@ -55,7 +55,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState("");
   const [events, setEvents] = useState<GameEvent[]>([]);
   /** State as of the last event. */
-  const [base, setBase] = useState<CultivatorState>(() => initialState(RULES_V1));
+  const [base, setBaseState] = useState<CultivatorState>(() => initialState(RULES_V1));
+  // The latest state, read by log(): two logs in a row (a soul session's quest, then its completion) must chain,
+  // not both start from the state of the last render.
+  const baseRef = useRef(base);
+  const setBase = useCallback((s: CultivatorState) => {
+    baseRef.current = s;
+    setBaseState(s);
+  }, []);
+  // Logs run one at a time, each on the state the previous one left.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [now, setNow] = useState(() => clockNow());
 
   useEffect(() => {
@@ -81,7 +90,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [db]);
+  }, [db, setBase]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(clockNow()), TICK_MS);
@@ -100,26 +109,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const state = useMemo(() => (base.created ? advanceTo(base, Math.max(now, base.clock), RULES_V1) : base), [base, now]);
 
+  const logNow = async (input: EventInput): Promise<LogResult> => {
+    const base = baseRef.current;
+    // Events must not go back in time; a clock that moved backwards logs at the last event's time.
+    const at = Math.max(clockNow(), base.clock);
+    try {
+      const event = parseEvent({ ...input, id: Crypto.randomUUID(), userId, at });
+      const before = advanceTo(base, at, RULES_V1);
+      const { state: after, written } = withRolls(base, event, userId);
+      for (const e of written) await appendEvent(db, e);
+      setEvents((prev) => [...prev, ...written]);
+      setBase(after);
+      setNow(clockNow());
+      return { ok: true, before, after };
+    } catch (e) {
+      if (e instanceof RuleViolation) return { ok: false, message: e.message };
+      // Schema errors (e.g. an empty name) and storage errors surface the same way.
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
+  };
+
   const log = useCallback(
-    async (input: EventInput): Promise<LogResult> => {
-      // Events must not go back in time; a clock that moved backwards logs at the last event's time.
-      const at = Math.max(clockNow(), base.clock);
-      try {
-        const event = parseEvent({ ...input, id: Crypto.randomUUID(), userId, at });
-        const before = advanceTo(base, at, RULES_V1);
-        const { state: after, written } = withRolls(base, event, userId);
-        for (const e of written) await appendEvent(db, e);
-        setEvents((prev) => [...prev, ...written]);
-        setBase(after);
-        setNow(clockNow());
-        return { ok: true, before, after };
-      } catch (e) {
-        if (e instanceof RuleViolation) return { ok: false, message: e.message };
-        // Schema errors (e.g. an empty name) and storage errors surface the same way.
-        return { ok: false, message: e instanceof Error ? e.message : String(e) };
-      }
+    (input: EventInput): Promise<LogResult> => {
+      const run = queue.current.then(() => logNow(input));
+      queue.current = run.catch(() => undefined);
+      return run;
     },
-    [base, db, userId],
+    // logNow reads the latest state through baseRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db, userId],
   );
 
   const value = useMemo(() => ({ ready, state, now, events, log }), [ready, state, now, events, log]);

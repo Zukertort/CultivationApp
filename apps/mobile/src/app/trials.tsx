@@ -6,16 +6,14 @@ import { REPENT_OATH, TRIBULATION_OATH, type ClaimEvidence } from "@cultivation/
 import {
   DAY,
   RULES_V1,
-  REALM_TRIBULATION_PURPOSE,
-  TRIBULATION_TASKS_NOTE,
   completionCost,
   effectiveDeadline,
   tribulationDeletePrice,
   tribulationEditPrice,
   tribulationStatus,
-  type StepOneRealm,
   type Tribulation,
 } from "@cultivation/rules";
+import { useAdvice, useAdvisor } from "../lib/advisor";
 import { CompletionCard } from "../lib/completion";
 import { EvidencePicker } from "../lib/evidence";
 import { DateField, dayIn, daysLeft, endOfLocalDay } from "../lib/fields";
@@ -28,15 +26,15 @@ type Result = (ok: boolean, text: string) => void;
 /** What to do next in each realm and its self-check question, shown after a breakthrough (the realm intro). */
 const REALM_INTRO: Record<string, { next: string; question: string }> = {
   foundation_establishment: {
-    next: "Declare tribulations to conquer. The first three you pass raise you to mid, late and great circle (each level also needs 250 Qi). Then form your core: pick the core discipline and your class.",
+    next: "Declare tribulations to conquer. The first three you complete raise you to mid, late and great circle (completing one costs 350 Qi; a claim with evidence completes at once). Then form your core: pick the core discipline and your class.",
     question: "Is this the field I want to pursue?",
   },
   core_formation: {
-    next: "Declare the tribulations that would make you a professional. Levels come at 30, 60 and 90% of them passed (counted from 5), the breakthrough at 100%.",
+    next: "Declare the tribulations that would make you a professional. Levels come at 30, 60 and 90% of them completed (counted from 5), the breakthrough at 100%.",
     question: "Am I a professional yet, or what is missing?",
   },
   nascent_soul: {
-    next: "Define the achievements that would make you an expert, then lock the set within 90 days. Claims open after the lock; passing every one transcends to Spirit Realm.",
+    next: "Define the achievements that would make you an expert, then lock the set within 90 days. Claims open after the lock; completing every one transcends to Spirit Realm.",
     question: "Am I an expert, or am I lacking something?",
   },
   spirit_realm: { next: "Progression continues with Step 2.", question: "What would I combine into my own dao?" },
@@ -48,7 +46,8 @@ export default function Trials() {
   const { state, now, log } = useStore();
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const realm = state.main.realm;
-  const purpose = REALM_TRIBULATION_PURPOSE[realm as StepOneRealm];
+  // The realm's guidance comes from the advisor (ruling 184): static text now, the LLM's later.
+  const purpose = useAdvice((a) => a.tribulationGuidance(realm), realm);
   const p = state.progress;
   const result: Result = (ok, text) => setNote({ text, error: !ok });
 
@@ -76,11 +75,11 @@ export default function Trials() {
             <T>{purpose.purpose}</T>
             {purpose.good.length ? <T muted>Good: {purpose.good.join("; ")}.</T> : null}
             {purpose.bad.length ? <T muted>Not tribulations: {purpose.bad.join("; ")}.</T> : null}
-            <T muted>{TRIBULATION_TASKS_NOTE}</T>
+            <T muted>{purpose.note}</T>
           </>
-        ) : (
+        ) : realm === "spirit_realm" ? (
           <T muted>Spirit Realm&apos;s tribulations come with Step 2.</T>
-        )}
+        ) : null}
       </Card>
 
       <Note text={note?.text ?? null} error={note?.error} />
@@ -166,6 +165,7 @@ const price = (p: { qi: number; gold: number }) => (p.qi === 0 && p.gold === 0 ?
 
 function TribulationCard({ id, t, st, onResult }: { id: string; t: Tribulation; st: string; onResult: Result }) {
   const { state, now, log } = useStore();
+  const advisor = useAdvisor();
   const [mode, setMode] = useState<"none" | "claim" | "edit" | "reschedule">("none");
   const [evidence, setEvidence] = useState<ClaimEvidence[]>([]);
   const [title, setTitle] = useState(t.title);
@@ -174,11 +174,13 @@ function TribulationCard({ id, t, st, onResult }: { id: string; t: Tribulation; 
   const deadline = t.due ? effectiveDeadline(t.due, state.rest, now) : null;
 
   const claim = async () => {
+    // The optional review (ruling 69) goes through the advisor: "skipped" until the part 7 LLM provider.
+    const review = await advisor.reviewClaim({ realm: t.realm, title: t.title, criteria: t.criteria, evidence: evidence.length }).catch(() => ({ marker: "skipped" as const, notes: [] }));
     const r = await log({
       type: "TribulationClaimed",
       tribulationId: id,
       oath: TRIBULATION_OATH,
-      llmReview: "skipped",
+      llmReview: review.marker,
       ...(evidence.length > 0 ? { evidence } : {}),
     });
     const fastTrack = r.ok && t.realm === "foundation_establishment" && evidence.length > 0;
