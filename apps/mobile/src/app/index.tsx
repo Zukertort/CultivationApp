@@ -369,3 +369,5 @@ function NewQuest({ onAct }: { onAct: Act }) {
     </Card>
   );
 }
+
+export { ScreenErrorBoundary as ErrorBoundary } from "../lib/error-boundary";

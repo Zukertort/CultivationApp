@@ -1,6 +1,8 @@
 /**
- * Replay an exported event log (the dev panel's "Export the log", a JSON
- * array of events) under the current rules and print what was skipped and
+ * Replay an exported event log under the current rules: the app's dated
+ * export (Settings or the dev panel; a debug bundle with the events, the app
+ * version, variant, rules version and the app's anomalies) or an older plain
+ * JSON array of events, and print what was skipped and
  * every other anomaly (ruling 168). The log file is never changed.
  *
  * Run: pnpm --filter @cultivation/sim replay <path/to/log.json>
@@ -14,7 +16,27 @@ if (!path) {
   console.error("Usage: pnpm --filter @cultivation/sim replay <log.json>");
   process.exit(1);
 }
-const raw = JSON.parse(readFileSync(path, "utf8")) as unknown[];
+const file = JSON.parse(readFileSync(path, "utf8")) as unknown;
+interface Bundle {
+  format: string;
+  exportedAt: string;
+  appVersion: string;
+  variant: string;
+  rulesVersion: string;
+  platform: string;
+  database: string;
+  anomalies: { code: string }[];
+  events: unknown[];
+}
+const bundle = !Array.isArray(file) && (file as Bundle | null)?.format === "cultivation-log" ? (file as Bundle) : null;
+if (!bundle && !Array.isArray(file)) {
+  console.error("Not a cultivation log: expected the app's export or a JSON array of events.");
+  process.exit(1);
+}
+const raw: unknown[] = bundle ? bundle.events : (file as unknown[]);
+if (bundle) {
+  console.log(`Exported ${bundle.exportedAt} from ${bundle.platform} (${bundle.variant} build ${bundle.appVersion}, rules ${bundle.rulesVersion}, ${bundle.database}); the app saw ${bundle.anomalies.length} anomalies.`);
+}
 const events: GameEvent[] = [];
 const unparsed: string[] = [];
 for (const [i, e] of raw.entries()) {

@@ -5,3 +5,9 @@ dist/
 out/
 .env
 .env.*
+
+# Signing material never enters the repo (ruling 186)
+*.jks
+*.keystore
+!apps/mobile/android/app/debug.keystore
+keystore.properties

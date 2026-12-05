@@ -33,7 +33,7 @@ Where code and a ruling disagree, the ruling wins: fix the code. Where code and 
 - `packages/rules` — engine, config, tests
 - `packages/scenarios` — persona habits and the dev scenarios, shared by the simulator and the app's dev build
 - `tools/sim` — economy simulator (writes CSV to `tools/sim/out/`, gitignored)
-- `apps/mobile` — Expo app (dogfooding screens; dev scenario loader in `src/dev`, development builds only)
+- `apps/mobile` — Expo app: routes in `src/app`, feature code in `src/features/<feature>`, shared code in `src/lib`, dev-only code (scenario loader, admin) in `src/dev`, development builds only. Two build variants (`app.config.ts`, rulings 187, 190)
 - `apps/server` — Hono on Cloud Run + Postgres (not started)
 - `assets/` — art and lore, CC BY-NC 4.0 (code is MIT)
 
@@ -44,6 +44,7 @@ pnpm install
 pnpm test        # Vitest in every package
 pnpm typecheck
 pnpm sim         # run the economy simulator
+pnpm --filter @cultivation/mobile check:release   # architecture check, release bundles, web smoke test
 ```
 
 ## Conventions

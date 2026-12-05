@@ -205,3 +205,5 @@ function NewDemon({ nextAllowed, now }: { nextAllowed: number | null; now: numbe
     </Card>
   );
 }
+
+export { ScreenErrorBoundary as ErrorBoundary } from "../lib/error-boundary";

@@ -207,3 +207,5 @@ function HallOfFame() {
     </Card>
   );
 }
+
+export { ScreenErrorBoundary as ErrorBoundary } from "../lib/error-boundary";

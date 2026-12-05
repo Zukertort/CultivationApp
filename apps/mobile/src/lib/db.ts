@@ -87,3 +87,19 @@ export async function getMeta(db: SQLiteDatabase, key: string): Promise<string |
 export async function setMeta(db: SQLiteDatabase, key: string, value: string): Promise<void> {
   await db.runAsync("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value]);
 }
+
+/**
+ * Deletes every row the cultivator owns in this database (events, device
+ * flags with the user id, delivery measurements). secure_delete overwrites
+ * the deleted content with zeros, so nothing is left to recover (VACUUM would
+ * too, but it never returns in expo-sqlite's web worker). The tables stay;
+ * the next open starts fresh with a new user id. Used by "Start a new
+ * journey" (ruling 188).
+ */
+export async function wipeDatabase(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync("PRAGMA secure_delete = ON;");
+  await db.withTransactionAsync(async () => {
+    await db.execAsync("DELETE FROM events; DELETE FROM meta; DELETE FROM notification_log;");
+    await db.execAsync("DELETE FROM sqlite_sequence WHERE name = 'events';");
+  });
+}

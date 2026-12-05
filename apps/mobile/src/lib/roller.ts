@@ -27,7 +27,7 @@ import {
   type CultivatorState,
 } from "@cultivation/rules";
 import type { GearSlot } from "@cultivation/schema";
-import type { EventInput } from "./store";
+import type { EventInput } from "./event-input";
 
 /** A uniform number in [0, 1) from the platform's secure random source. */
 function uniform(): number {

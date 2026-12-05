@@ -5,12 +5,14 @@
  * it moves the app's clock (lib/clock), and the next event is logged then.
  */
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSQLiteContext } from "expo-sqlite";
 import { DAY, MINUTE, RULES_V1, effectiveDeadline, nextLocalMidnight, tribulationStatus, type CultivatorState } from "@cultivation/rules";
 import { SCENARIOS, findScenario } from "@cultivation/scenarios";
 import { clockOffset, now as clockNow, setClockOffset } from "../lib/clock";
+import { exportDebugBundle } from "../lib/debug-bundle";
+import { useJourney } from "../lib/journey";
 import { useStore } from "../lib/store";
 import { Button, C, Card, Note, Row, T, when } from "../lib/ui";
 import { saveOffset } from "./loader";
@@ -41,12 +43,14 @@ function nextDeadline(s: CultivatorState, at: number): { at: number; what: strin
 
 /**
  * The open log's replay anomalies (ruling 168): events the current rules
- * rejected and skipped, with their reason, plus every other anomaly; and an
- * export of the log as JSON through the share sheet, for the simulator's
- * replay command.
+ * rejected and skipped, with their reason, plus every other anomaly; and the
+ * open database's log as a dated debug bundle (lib/debug-bundle), for the
+ * simulator's replay command.
  */
 function ReplayLog() {
   const { state, events } = useStore();
+  const { dbName } = useJourney();
+  const [note, setNote] = useState<string | null>(null);
   const skipped = state.anomalies.filter((a) => a.code === "replay_skipped");
   const other = state.anomalies.filter((a) => a.code !== "replay_skipped");
   return (
@@ -58,8 +62,14 @@ function ReplayLog() {
       <Button
         label={`Export the log (${events.length} events)`}
         kind="ghost"
-        onPress={() => void Share.share({ title: "cultivation-log.json", message: JSON.stringify(events) })}
+        onPress={() =>
+          void exportDebugBundle(events, state, dbName).then(
+            (name) => setNote(`Exported ${name}.`),
+            (e: unknown) => setNote(`Export failed: ${e instanceof Error ? e.message : String(e)}`),
+          )
+        }
       />
+      <Note text={note} />
     </Card>
   );
 }
