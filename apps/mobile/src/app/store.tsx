@@ -283,3 +283,5 @@ function ClosedDoor({ act }: { act: (input: EventInput, ok: string) => Promise<v
     </Card>
   );
 }
+
+export { ScreenErrorBoundary as ErrorBoundary } from "../lib/error-boundary";

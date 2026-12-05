@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { Linking, Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { RULES_V1, type PushKind } from "@cultivation/rules";
-import { getMeta, setMeta } from "../lib/db";
-import { useNotifications } from "../lib/notifications-context";
-import { useStore } from "../lib/store";
-import { Button, Card, Field, Note, Row, Screen, T, clock, parseClock, relative, when } from "../lib/ui";
+import { getMeta, setMeta } from "../../lib/db";
+import { useNotifications } from "../../lib/notifications-context";
+import { useStore } from "../../lib/store";
+import { Button, Card, Field, Note, Row, T, clock, parseClock, relative, when } from "../../lib/ui";
 
 const ALERT_LABEL: Record<PushKind, string> = {
   tribulation_deadline: "A tribulation deadline is close",
@@ -22,7 +22,8 @@ const ALERT_LABEL: Record<PushKind, string> = {
 
 const BATTERY_ASKED = "battery_prompt_answered";
 
-export default function Alerts() {
+/** Alerts: coming pushes, the daily reminder, quiet hours and the delivery check. */
+export function NotificationSettings() {
   const { state, now, log } = useStore();
   const { permission, plan, deliveries, sendTest } = useNotifications();
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
@@ -49,7 +50,7 @@ export default function Alerts() {
   };
 
   return (
-    <Screen>
+    <>
       <BatteryPrompt />
 
       <Card title="Coming pushes">
@@ -104,8 +105,7 @@ export default function Alerts() {
           </>
         )}
       </Card>
-      <T muted>Rules v{state.rulesVersion}</T>
-    </Screen>
+    </>
   );
 }
 

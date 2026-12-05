@@ -1,6 +1,9 @@
-// Release-bundle check: the dev scenario loader and admin controls (src/dev) and
+// Release check. First the architecture check (scripts/check-architecture.mjs:
+// no import cycles, dependencies one way, feature boundaries). Then the
+// release bundle: the dev scenario loader and admin controls (src/dev) and
 // @cultivation/scenarios must not ship. Exports production bundles (web and
-// Android) into a temporary folder and fails if any dev-only marker is in
+// Android, built as the release variant: APP_VARIANT=release, ruling 187)
+// into a temporary folder and fails if any dev-only marker is in
 // them. A marker from the app itself must be there, so an empty or unreadable
 // bundle can't pass. The web bundle is then served (with the cross-origin
 // isolation headers expo-sqlite needs) and loaded in headless Chromium by
@@ -62,10 +65,17 @@ async function smoke(dir) {
 }
 
 let failed = false;
+try {
+  execFileSync(process.execPath, [join(app, "scripts", "check-architecture.mjs")], { cwd: app, stdio: "inherit" });
+} catch {
+  failed = true;
+}
+/** The release variant's config (app.config.ts): its package id and no dev client. */
+const RELEASE_ENV = { ...process.env, APP_VARIANT: "release" };
 for (const platform of platforms) {
   const out = mkdtempSync(join(tmpdir(), `cultivation-release-${platform}-`));
   try {
-    execFileSync("pnpm", ["exec", "expo", "export", "--platform", platform, "--output-dir", out], { cwd: app, stdio: "inherit", shell: process.platform === "win32" });
+    execFileSync("pnpm", ["exec", "expo", "export", "--platform", platform, "--output-dir", out], { cwd: app, stdio: "inherit", shell: process.platform === "win32", env: RELEASE_ENV });
     const bundles = files(out).filter((f) => /\.(js|hbc)$/.test(f));
     // Hermes bytecode keeps its strings readable; latin1 keeps every byte.
     const text = bundles.map((f) => readFileSync(f, "latin1")).join("\n");

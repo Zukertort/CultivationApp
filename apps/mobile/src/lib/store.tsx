@@ -12,10 +12,10 @@ import { parseEvent, type GameEvent } from "@cultivation/schema";
 import { RULES_V1, RuleViolation, advanceTo, applyEvent, initialState, replay, type CultivatorState } from "@cultivation/rules";
 import { now as clockNow, onClockChange } from "./clock";
 import { appendEvent, getUserId, loadEvents } from "./db";
+import type { EventInput } from "./event-input";
 import { rollPending } from "./roller";
 
-/** An event as the UI builds it: the store adds id, userId and timestamp. */
-export type EventInput = GameEvent extends infer E ? (E extends GameEvent ? Omit<E, "id" | "userId" | "at"> : never) : never;
+export type { EventInput };
 
 export type LogResult = { ok: true; before: CultivatorState; after: CultivatorState } | { ok: false; message: string };
 

@@ -70,3 +70,5 @@ function describe(r: Extract<LogResult, { ok: true }>): string {
   else parts.push(`${Math.floor(r.after.companion.food)} treats`);
   return parts.join(", ");
 }
+
+export { ScreenErrorBoundary as ErrorBoundary } from "../lib/error-boundary";

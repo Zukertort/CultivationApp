@@ -343,3 +343,5 @@ function Repent({ previous, onResult }: { previous: string; onResult: Result }) 
     </Card>
   );
 }
+
+export { ScreenErrorBoundary as ErrorBoundary } from "../lib/error-boundary";

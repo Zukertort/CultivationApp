@@ -1,5 +1,5 @@
 import "../lib/web-alert";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { Tabs } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -11,6 +11,7 @@ import { BreakthroughWatcher } from "../lib/breakthrough";
 import { DB_NAME, getMeta, migrate, setMeta } from "../lib/db";
 import { OTHER_TAB_TEXT, databaseErrorText } from "../lib/db-errors";
 import { acquireTabLock } from "../lib/tab-lock";
+import { JourneyContext, type Journey } from "../lib/journey";
 import { AreasStep, Interview } from "../lib/onboarding";
 import { NotificationsProvider } from "../lib/notifications-context";
 import { StoreProvider, useStore } from "../lib/store";
@@ -36,11 +37,26 @@ function App({ dbName, overlay }: { dbName: string; overlay?: ReactNode }) {
   if (error) return <Blocked text={error} />;
   return (
     <SQLiteProvider databaseName={dbName} onInit={migrate} onError={onError}>
-      <StoreProvider>
+      <Journeyed dbName={dbName} overlay={overlay} />
+    </SQLiteProvider>
+  );
+}
+
+/**
+ * A new journey (ruling 188) wipes the database and bumps the generation: the store and onboarding reload from it,
+ * while the database itself stays open (a reopen could race in expo-sqlite's web worker, ruling 181). The state lives
+ * below SQLiteProvider, which doesn't re-render its children when its parent does.
+ */
+function Journeyed({ dbName, overlay }: { dbName: string; overlay?: ReactNode }) {
+  const [generation, setGeneration] = useState(0);
+  const journey = useMemo<Journey>(() => ({ dbName, isRealLog: dbName === DB_NAME, restart: () => setGeneration((g) => g + 1) }), [dbName]);
+  return (
+    <JourneyContext.Provider value={journey}>
+      <StoreProvider key={generation}>
         <Gate />
         {overlay}
       </StoreProvider>
-    </SQLiteProvider>
+    </JourneyContext.Provider>
   );
 }
 
@@ -127,7 +143,7 @@ function Gate() {
         <Tabs.Screen name="body" options={{ title: "Body" }} />
         <Tabs.Screen name="soul" options={{ title: "Soul" }} />
         <Tabs.Screen name="store" options={{ title: "Store" }} />
-        <Tabs.Screen name="alerts" options={{ title: "Alerts" }} />
+        <Tabs.Screen name="settings" options={{ title: "Settings" }} />
       </Tabs>
       <BreakthroughWatcher />
       <GearWatcher />
