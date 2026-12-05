@@ -21,12 +21,14 @@ import {
   pendingSoulRolls,
   pendingTribulationRolls,
   questDropOutcome,
+  rouletteOutcome,
+  rouletteSlot,
   soulDropOutcome,
   soulDropSlot,
   tribulationDropOutcome,
   type CultivatorState,
 } from "@cultivation/rules";
-import type { GearSlot } from "@cultivation/schema";
+import type { GearSlot, RoulettePrize } from "@cultivation/schema";
 import type { EventInput } from "./event-input";
 
 /** A uniform number in [0, 1) from the platform's secure random source. */
@@ -53,4 +55,15 @@ export function rollPending(state: CultivatorState): EventInput[] {
     out.push({ type: "BreakthroughRolled", step: p.step, item: breakthroughRollOutcome(p.chance, u), ...(slot ? { slot } : {}) });
   }
   return out;
+}
+
+/**
+ * A golden-ticket spin (RouletteSpun): the player asks for it, and the roll
+ * stands in for the server's, stored in the event like every other roll
+ * (ruling 176: the slot of a legendary prize comes from the same draw).
+ */
+export function spinRoulette(): { type: "RouletteSpun"; prize: RoulettePrize; slot?: GearSlot } {
+  const u = uniform();
+  const slot = rouletteSlot(u, RULES_V1);
+  return { type: "RouletteSpun", prize: rouletteOutcome(u, RULES_V1), ...(slot ? { slot } : {}) };
 }

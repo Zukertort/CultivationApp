@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as Crypto from "expo-crypto";
 import { RULES_V1 } from "@cultivation/rules";
 import type { BodyActivityKind } from "@cultivation/schema";
+import { GoldenTicketsCard } from "../features/roulette";
 import { useStore, type LogResult } from "../lib/store";
 import { Button, Card, Field, Meter, Note, Row, Screen, Segmented, T, cap } from "../lib/ui";
 
@@ -33,6 +34,8 @@ export default function Body() {
           {Math.floor(c.food)} / {capacity} treats · full promotes, empty demotes{c.tier === "turtle" ? " (the Turtle never leaves)" : ""}
         </T>
       </Card>
+
+      <GoldenTicketsCard />
 
       <Card title="Log training">
         {activities.length === 0 ? <T muted>Define an exercise or a routine below first.</T> : null}
@@ -68,6 +71,7 @@ function describe(r: Extract<LogResult, { ok: true }>): string {
   const parts = [gold > 0 ? `+${gold.toFixed(1)} gold` : "no payout (daily routine cap reached)"];
   if (r.after.companion.tier !== r.before.companion.tier) parts.push(`the companion is now a ${cap(r.after.companion.tier)}!`);
   else parts.push(`${Math.floor(r.after.companion.food)} treats`);
+  if (r.after.goldenTickets > r.before.goldenTickets) parts.push("a golden ticket!");
   return parts.join(", ");
 }
 
