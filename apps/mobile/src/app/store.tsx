@@ -2,7 +2,7 @@
  * The Store (ruling 137): what is worn, with durability and repairs, then two
  * tabs: the Shop (the current realm's gear, provisional prices until Roadmap
  * part 3) and the Stash (gear not worn: wear, repair or sell it; and potions,
- * drunk from here), plus Services: vacations, class change and extensions
+ * drunk from here; class wearables, worn from here), plus Services: vacations, class change and extensions
  * (rulings 159-163). While dead no gear or potion is bought, sold or
  * repaired (ruling 150).
  */
@@ -13,6 +13,7 @@ import { DAY, GEAR_REALMS, RULES_V1, potionPrice, potionStatus, vacationDaysLeft
 import { GearWarnings, LEGENDARY_COLOR, durability, gearName, gearStats, isDead } from "../lib/gear";
 import { now as clockNow } from "../lib/clock";
 import { useStore, type EventInput } from "../lib/store";
+import { WearablesSection } from "../features/wearables";
 import { Button, C, Card, Chip, Field, Meter, Note, Row, Screen, Segmented, T, when, wholeNumber, words } from "../lib/ui";
 
 const SLOTS: readonly GearSlot[] = ["armor", "weapon"];
@@ -78,7 +79,7 @@ export default function StoreScreen() {
             </View>
           );
         })}
-        <T muted>{`Armor takes the damage: each night the companion damages every armor worn that day (the Lion never does), and a failed tribulation damages the armor worn at its deadline by 20%. With no armor worn all day, the companion takes Qi and gold instead, more than a repair would cost. The weapon wears a little with each Qi gain it boosts. At 100% an item is lost; damage never weakens it before that. A full repair costs a tenth of the item's value.`}</T>
+        <T muted>{`Armor takes the damage: each night the companion damages every armor worn that day (the Lion never does). A failed tribulation damages one item worn at its deadline by 20%, armor or weapon; nothing wears with use. With no armor worn all day, the companion takes Qi and gold instead, more than a repair would cost. At 100% an item is lost; damage never weakens it before that. A full repair costs a tenth of the Foundation item's value, in every realm.`}</T>
       </Card>
 
       <Note text={note?.text ?? null} error={note?.error} />
@@ -162,7 +163,7 @@ export default function StoreScreen() {
               </Row>
             </ItemView>
           ))}
-          <Wearables />
+          <WearablesSection />
           <T style={{ fontWeight: "700" }}>Potions</T>
           <T muted>{`Gain potions: ${potions.gainHeld}${gainActive ? ` (one active until ${new Date(potions.gainActiveUntil!).toLocaleTimeString()})` : ""}. +10% gold and Qi for 24 hours.`}</T>
           <Button label="Drink a gain potion" kind="ghost" disabled={potions.gainHeld < 1 || gainActive} onPress={() => void act({ type: "PotionUsed", potion: "gain" }, "The gain potion is active for 24 hours.")} />
@@ -191,33 +192,6 @@ function ItemView({ item, children }: { item: GearItem; children?: ReactNode }) 
       <T muted>Durability {Math.round(left * 100)}%</T>
       {children}
     </View>
-  );
-}
-
-/**
- * Class wearables held (ruling 118), legendary ones marked (ruling 177).
- * Wearing them comes with the class screen; a class change forfeits them.
- */
-function Wearables() {
-  const { state } = useStore();
-  const inv = state.inventory;
-  const rows: { label: string; n: number; legendary: boolean; what: string }[] = [
-    { label: "Soul wearable", n: inv.soulWearables, legendary: false, what: "freezes a demon's growth for 7 days" },
-    { label: "Legendary soul wearable", n: inv.legendarySoulWearables, legendary: true, what: "freezes a demon for 7 days, and every hit on it does 50% more meanwhile" },
-    { label: "Keep pet wearable", n: inv.petKeepWearables, legendary: false, what: "keeps the companion's tier for 30 days" },
-    { label: "Legendary keep pet wearable", n: inv.legendaryPetKeepWearables, legendary: true, what: "keeps the tier for 30 days, with +5% gold meanwhile" },
-    { label: "Halo pet wearable", n: inv.petHaloWearables, legendary: false, what: "a halo ticket: +10% on the next legendary roll" },
-    { label: "Legendary halo pet wearable", n: inv.legendaryPetHaloWearables, legendary: true, what: "a halo ticket: +15% on the next legendary roll" },
-  ];
-  const held = rows.filter((r) => r.n > 0);
-  return (
-    <>
-      <T style={{ fontWeight: "700" }}>Class wearables</T>
-      {held.length === 0 ? <T muted>None held.</T> : null}
-      {held.map((r) => (
-        <T key={r.label} muted={!r.legendary} style={r.legendary ? { color: LEGENDARY_COLOR } : undefined}>{`${r.label} x${r.n}: ${r.what}.`}</T>
-      ))}
-    </>
   );
 }
 
