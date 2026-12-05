@@ -670,7 +670,7 @@ export const GearBought = z.object({
    * Qi Condensation included, and kept in the stash until it can be worn.
    * Defaults to the current realm (required in Qi Condensation).
    */
-  realm: z.enum(["foundation_establishment", "core_formation", "nascent_soul", "spirit_realm"]).optional(),
+  realm: z.enum(["foundation_establishment", "core_formation", "nascent_soul", "spirit_realm", "void_god", "golden_god", "true_god", "sovereign", "immortal"]).optional(),
 });
 
 /** Wears an item from the stash; the item worn in its slot goes to the stash. */

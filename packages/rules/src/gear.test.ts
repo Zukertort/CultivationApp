@@ -24,6 +24,7 @@ import {
   repairPrice,
   sellPrice,
   shopPrice,
+  LEGENDARY_NAMES,
   stash,
   tribulationDeletePrice,
   unarmoredLoss,
@@ -434,7 +435,7 @@ describe("durability (rulings 144, 147)", () => {
   });
 
   it("pricing rule: a full repair of any item costs less than a failure's Qi and gold in its realm", () => {
-    const minFailureQi = { foundation_establishment: 250, core_formation: 550, nascent_soul: 1500, spirit_realm: 1500 } as const;
+    const minFailureQi: Record<(typeof GEAR_REALMS)[number], number> = { foundation_establishment: 250, core_formation: 550, nascent_soul: 1500, spirit_realm: 1500, void_god: 1500, golden_god: 1500, true_god: 1500, sovereign: 1500, immortal: 1500 };
     for (const realm of GEAR_REALMS) {
       for (const kind of ["robe", "shop", "legendary"] as const) {
         const item: GearItem = { id: "i", slot: "armor", kind, realm, damageBp: 10_000, obtainedAt: 0 };
@@ -592,5 +593,20 @@ describe("repent, death and potions (rulings 145, 150, 151)", () => {
     expect(a.inventory.legendaryPotions).toBe(1);
     expect(a.progress.pendingRolls).toEqual(b.progress.pendingRolls);
     expect(code(() => applyEvent(b, ev("PotionUsed", T0 + 20 * H, { potion: "legendary" })))).toBe("no_potion");
+  });
+});
+
+describe("gear in every realm (ruling 206)", () => {
+  it("doubles stats and one-time prices per realm through Immortal, with a robe, a shop item and a legendary pool in each", () => {
+    expect(GEAR_REALMS).toHaveLength(9);
+    GEAR_REALMS.forEach((realm, i) => {
+      expect(RULES_V1.gear.armor.shop[realm]).toEqual({ qi: 12 * 2 ** i, gold: 6 });
+      expect(RULES_V1.gear.weapon.shop[realm]).toBeCloseTo(0.02 * 2 ** i, 9);
+      expect(RULES_V1.gear.weapon.legendary[realm]).toBeCloseTo(1.5 * RULES_V1.gear.weapon.shop[realm], 9);
+      expect(shopPrice("weapon", realm)).toBe(117 * 2 ** i);
+      expect(shopPrice("armor", realm, RULES_V1, "robe")).toBe(42 * 2 ** i);
+      expect(LEGENDARY_NAMES[realm].armor).toHaveLength(2);
+    });
+    expect(shopPrice("armor", "immortal")).toBe(21_504);
   });
 });
