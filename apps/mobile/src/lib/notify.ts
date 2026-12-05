@@ -11,6 +11,7 @@
  */
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { PushAlert } from "@cultivation/rules";
 import { clockOffset } from "./clock";
@@ -53,7 +54,7 @@ export async function setupNotifications(): Promise<PermissionState> {
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
         name: "Close losses",
         description: "A demon near a threshold, the soul about to break, the companion about to leave",
-        importance: Notifications.AndroidImportance.HIGH,
+        importance: AndroidImportance.HIGH,
       });
       channelReady = true;
     } catch (e) {
