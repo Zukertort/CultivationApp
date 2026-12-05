@@ -77,12 +77,14 @@ describe("closed-door oath (ruling 173)", () => {
 });
 
 describe("realm scaling (rulings 169-172)", () => {
-  it("doubles the completion cost per realm from K = 350; none in Qi Condensation or Spirit Realm (until Step 2)", () => {
+  it("doubles the completion cost per realm from K = 350 up to Immortal's 256K; none in Qi Condensation", () => {
     expect(completionCost("qi_condensation")).toBe(0);
     expect(completionCost("foundation_establishment")).toBe(350);
     expect(completionCost("core_formation")).toBe(700);
     expect(completionCost("nascent_soul")).toBe(1400);
-    expect(completionCost("spirit_realm")).toBe(0);
+    expect(completionCost("spirit_realm")).toBe(2800);
+    expect(completionCost("immortal")).toBe(350 * 256);
+    expect((["void_god", "golden_god", "true_god", "sovereign", "immortal"] as const).map((r) => realmFactor(r))).toEqual([16, 32, 64, 128, 256]);
     expect(GEAR_REALMS.map((r) => realmFactor(r))).toEqual([1, 2, 4, 8]);
   });
 

@@ -9,7 +9,7 @@
  * decides what may leave the phone, and Soul content stays opt-in.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { REALM_TRIBULATION_PURPOSE, TRIBULATION_TASKS_NOTE, type Realm, type SoulColor, type StepOneRealm } from "@cultivation/rules";
+import { REALM_TRIBULATION_PURPOSE, TRIBULATION_TASKS_NOTE, type Realm, type SoulColor } from "@cultivation/rules";
 
 export interface Suggestion {
   title: string;
@@ -31,6 +31,8 @@ export interface TribulationGuidance {
   good: string[];
   bad: string[];
   note: string;
+  /** Step 2+: the question that tells whether the realm's work is done (ruling 205). */
+  selfCheck?: string;
 }
 
 export interface ClaimReviewInput {
@@ -69,8 +71,8 @@ export const STATIC_ADVISOR: Advisor = {
     ],
   }),
   tribulationGuidance: async (realm) => {
-    const p = REALM_TRIBULATION_PURPOSE[realm as StepOneRealm];
-    return p ? { purpose: p.purpose, good: [...p.good], bad: [...p.bad], note: TRIBULATION_TASKS_NOTE } : null;
+    const p = REALM_TRIBULATION_PURPOSE[realm];
+    return { purpose: p.purpose, good: [...p.good], bad: [...p.bad], note: TRIBULATION_TASKS_NOTE, ...(p.selfCheck ? { selfCheck: p.selfCheck } : {}) };
   },
   reviewClaim: async () => ({ marker: "skipped", notes: [] }),
 };

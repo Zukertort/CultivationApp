@@ -1,9 +1,12 @@
 /**
- * Main path, part 3: realms and levels, Step 1 (Qi Condensation, Foundation
- * Establishment, Core Formation, Nascent Soul; then Spirit Realm, where
- * progression stops until Step 2 is built).
+ * Main path, part 3: realms and levels. Step 1: Qi Condensation, Foundation
+ * Establishment, Core Formation, Nascent Soul. Steps 2-7 (rulings 199-205):
+ * Spirit Realm, Void God, Golden God, True God and Sovereign work like Nascent
+ * Soul (a set declared on entering, locked within 90 days, no levels, the
+ * whole set completed breaks through); Immortal never breaks through, and
+ * each completed tribulation adds to its tally.
  *
- * Settled rules live in docs/design.md, Rulings 73-112. Level-ups and
+ * Settled rules live in docs/design.md, Rulings 73-112 and 199-205. Level-ups and
  * breakthroughs are derived: once a step's conditions hold, its Qi threshold
  * is spent from the balance and the cultivator advances, with no event. The
  * only random outcome is each step's legendary-item roll, which the server
@@ -15,7 +18,7 @@
  * repent are closed at no cost, in the integrity log.
  */
 import type { EventOf, GearSlot } from "@cultivation/schema";
-import { RULES_V1, type MainPath, type Realm, type RulesConfig, type StepOneRealm } from "./config.js";
+import { REALM_STEP, RULES_V1, type MainPath, type Realm, type RulesConfig } from "./config.js";
 import type { CultivatorState } from "./engine.js";
 import { chooseClassAtCore } from "./class.js";
 import { grantLegendary, legendarySlotOutcome, loseAllGear, loseStashItems, loseStashLegendaries, removeStepLegendary } from "./gear.js";
@@ -33,21 +36,45 @@ const NEXT_REALM: Partial<Record<Realm, Realm>> = {
   foundation_establishment: "core_formation",
   core_formation: "nascent_soul",
   nascent_soul: "spirit_realm",
+  spirit_realm: "void_god",
+  void_god: "golden_god",
+  golden_god: "true_god",
+  true_god: "sovereign",
+  sovereign: "immortal",
 };
 const PREVIOUS_REALM: Partial<Record<Realm, Realm>> = {
   nascent_soul: "core_formation",
   spirit_realm: "nascent_soul",
+  void_god: "spirit_realm",
+  golden_god: "void_god",
+  true_god: "golden_god",
+  sovereign: "true_god",
+  immortal: "sovereign",
 };
+
+/** The realm a repent drops to (rulings 101-102); undefined below Nascent Soul. */
+export function previousRealm(realm: Realm): Realm | undefined {
+  return PREVIOUS_REALM[realm];
+}
+
+/** Realms whose tribulations form a set, declared on entering and locked within 90 days, that breaks through once completed (rulings 79, 199). */
+export const SET_REALMS = ["nascent_soul", "spirit_realm", "void_god", "golden_god", "true_god", "sovereign"] as const satisfies readonly Realm[];
+
+export function isSetRealm(realm: Realm): boolean {
+  return (SET_REALMS as readonly Realm[]).includes(realm);
+}
 
 export interface RealmPurpose {
   purpose: string;
   /** Examples for the tribulation creation screen (ruling 87). */
   good: readonly string[];
   bad: readonly string[];
+  /** The question that tells whether the realm's work is done (Step 2+, ruling 205). */
+  selfCheck?: string;
 }
 
-/** What each Step 1 realm's tribulations are for, with examples, shown when declaring one (ruling 87). */
-export const REALM_TRIBULATION_PURPOSE: Record<StepOneRealm, RealmPurpose> = {
+/** What each realm's tribulations are for, with examples, shown when declaring one (rulings 87, 205). */
+export const REALM_TRIBULATION_PURPOSE: Record<Realm, RealmPurpose> = {
   qi_condensation: {
     purpose: "No tribulations: choosing your three areas is this realm's tribulation.",
     good: [],
@@ -73,6 +100,54 @@ export const REALM_TRIBULATION_PURPOSE: Record<StepOneRealm, RealmPurpose> = {
     ],
     bad: ["Earning a credential (Core Formation)", '"Complete project 1" (a task or quest)', '"Attend a class" (a task)'],
   },
+  spirit_realm: {
+    purpose: "Study new disciplines and combine them with your core into your own dao. Tribulations may shift with what you find.",
+    good: [
+      "Reaching a working level in a second discipline (a recognized course or project)",
+      "A prototype or paper that combines both fields",
+      "Presenting cross-field work",
+    ],
+    bad: ["A credential in your core field (Core Formation)", '"Read three books" (a quest)'],
+    selfCheck: "Do I know the bases to create a new discipline?",
+  },
+  void_god: {
+    purpose: "Forge your own discipline and earn recognition for it.",
+    good: ["Publishing its founding work (a book, paper or framework)", "Others citing or adopting it", "A course on it accepted by an institution"],
+    bad: ["Recognition in your old core field (Nascent Soul)", '"Write chapter 1" (a task)'],
+    selfCheck: "Is my discipline recognized as real?",
+  },
+  golden_god: {
+    purpose: "Turn recognition into real-world achievements.",
+    good: [
+      "A company, product or project built on your discipline that reaches real users",
+      "An institution or standard adopting it",
+      "Your first followers applying it",
+    ],
+    bad: ["More papers about it (Void God)", '"Launch the website" (a task)'],
+    selfCheck: "Do people follow my path?",
+  },
+  true_god: {
+    purpose: "Build a community with its own rules that keeps growing.",
+    good: [
+      "Founding a school, organization or open community around the discipline, with its own rules",
+      "Students who teach others",
+      "Growth without you leading every step",
+    ],
+    bad: ["A personal achievement (Golden God)"],
+    selfCheck: "Do my followers pursue the path on their own?",
+  },
+  sovereign: {
+    purpose: "Sustain a legacy over years.",
+    good: ["The community surviving and growing for years", "Successors leading it", "The discipline in curricula"],
+    bad: ["A one-time event"],
+    selfCheck: "Is there anything left for me to learn or achieve?",
+  },
+  immortal: {
+    purpose: "Challenge your own dao to protect the truth: endless tribulations that try to prove the zenith wasn't reached.",
+    good: ["Publicly testing your discipline against its strongest critics", "Studies that could refute it", "Revising it when evidence demands"],
+    bad: ["Defending it without testing it", "Collecting honors"],
+    selfCheck: "Can any tribulation still break me?",
+  },
 };
 
 /** Shown with every realm's purpose (ruling 87). */
@@ -84,7 +159,8 @@ export interface ProgressStep {
   /** Numbered from 1; a legendary roll names its step. */
   step: number;
   at: number;
-  kind: "level" | "breakthrough" | "override" | "restart" | "repent";
+  /** "tally": an Immortal tribulation completed (ruling 203), recorded for the hall of fame; it moves nothing. */
+  kind: "level" | "breakthrough" | "override" | "restart" | "repent" | "tally";
   /** The realm and level reached. */
   realm: Realm;
   level: Level | null;
@@ -104,7 +180,7 @@ export interface PendingBreakthroughRoll {
 }
 
 export interface ProgressState {
-  /** The level within the realm; null in Nascent Soul and Spirit Realm, which have none. The realm is `main.realm`. */
+  /** The level within the realm; null from Nascent Soul up, where there are none. The realm is `main.realm`. */
   level: Level | null;
   areas: Record<MainPath, string | null>;
   /** When the current realm was entered (or restarted). */
@@ -113,8 +189,14 @@ export interface ProgressState {
   areasLockedAt: number | null;
   /** End of Foundation: the cultivator chose to form a core (ruling 74). */
   coreChosen: boolean;
-  /** When Nascent Soul's set was locked (ruling 79); kept while in Spirit Realm. */
+  /** When the current set realm's set was locked (rulings 79, 199). */
   lockedAt: number | null;
+  /** The locks of set realms left by a breakthrough, restored if a repent returns there (ruling 102). */
+  locks: Partial<Record<Realm, number>>;
+  /** Disciplines studied beside the core, named from Spirit Realm on (ruling 201). */
+  studied: string[];
+  /** The cultivator's own discipline, named from Void God on (ruling 201). */
+  ownDiscipline: string | null;
   steps: ProgressStep[];
   pendingRolls: Record<string, PendingBreakthroughRoll>;
   legendaryRolls: { none: number; legendary: number };
@@ -135,6 +217,9 @@ export function initialProgress(): ProgressState {
     areasLockedAt: null,
     coreChosen: false,
     lockedAt: null,
+    locks: {},
+    studied: [],
+    ownDiscipline: null,
     steps: [],
     pendingRolls: {},
     legendaryRolls: { none: 0, legendary: 0 },
@@ -189,9 +274,9 @@ export function coreShare(s: CultivatorState, rules: RulesConfig = RULES_V1): nu
   return set.filter((t) => t.status === "passed" && t.completedAt !== null).length / set.length;
 }
 
-/** Nascent Soul's set: every live tribulation declared in it, before or after the lock (ruling 79). */
-function nascentEntries(s: CultivatorState): Entry[] {
-  return entries(s, "nascent_soul").filter(live);
+/** A set realm's set: every live tribulation declared in it, before or after the lock (rulings 79, 199). */
+function setEntries(s: CultivatorState, realm: Realm): Entry[] {
+  return entries(s, realm).filter(live);
 }
 
 export type ClosedReason = "breakthrough" | "discipline_change" | "repent";
@@ -216,24 +301,34 @@ function leftovers(s: CultivatorState, realm: Realm): Entry[] {
 }
 
 /**
- * Whether a tribulation can be declared now (ruling 89): never in Qi
- * Condensation, or in Spirit Realm until Step 2.
+ * Whether a tribulation can be declared now (rulings 89, 201): never in Qi
+ * Condensation; in Spirit Realm once a studied discipline is named, and from
+ * Void God on once the own discipline is named.
  */
 export function checkDeclarable(s: CultivatorState): void {
-  if (s.main.realm === "qi_condensation") violate("no_tribulations_here", "Qi Condensation has no tribulations: choosing your three areas is its tribulation");
-  if (s.main.realm === "spirit_realm") violate("not_built", "tribulations in Spirit Realm come with Step 2");
+  const realm = s.main.realm;
+  if (realm === "qi_condensation") violate("no_tribulations_here", "Qi Condensation has no tribulations: choosing your three areas is its tribulation");
+  if (REALM_STEP[realm] >= 2 && s.progress.studied.length === 0) violate("name_disciplines_first", "name at least one new discipline to study before Spirit Realm's tribulations");
+  if (REALM_STEP[realm] >= 3 && s.progress.ownDiscipline === null) violate("name_own_discipline_first", "name your own discipline before Void God's tribulations");
 }
 
-/** Whether a tribulation can be claimed now: Nascent Soul's only once the set is locked (rulings 79, 89). */
+/** Whether a tribulation can be claimed now: a set realm's only once the set is locked (rulings 79, 89, 199). */
 export function checkClaimable(s: CultivatorState, t: Tribulation): void {
-  if (t.realm === "nascent_soul" && s.main.realm === "nascent_soul" && s.progress.lockedAt === null) {
-    violate("not_locked", "Nascent Soul's claims count once the set is locked");
+  if (t.realm === s.main.realm && isSetRealm(t.realm) && s.progress.lockedAt === null) {
+    violate("not_locked", "the set's claims count once it is locked");
   }
 }
 
-/** Before Nascent Soul's lock, its tribulations are edited and deleted for free (ruling 79). */
-export function isUnlockedNascent(s: CultivatorState, t: Tribulation): boolean {
-  return t.realm === "nascent_soul" && s.main.realm === "nascent_soul" && s.progress.lockedAt === null;
+/** Before a set realm's lock, its tribulations are edited and deleted for free (rulings 79, 199). */
+export function isUnlockedSet(s: CultivatorState, t: Tribulation): boolean {
+  return t.realm === s.main.realm && isSetRealm(t.realm) && s.progress.lockedAt === null;
+}
+
+/** Declaring a tribulation now costs this much Qi (ruling 200): Step 2+ set realms after the lock, 20 Qi times the factor; otherwise nothing. */
+export function tribulationAddPrice(s: CultivatorState, rules: RulesConfig = RULES_V1): number {
+  const realm = s.main.realm;
+  if (REALM_STEP[realm] < 2 || !isSetRealm(realm) || s.progress.lockedAt === null) return 0;
+  return rules.tribulations.addAfterLockQi * realmFactor(realm, rules);
 }
 
 // ---- The next step ----------------------------------------------------------
@@ -253,7 +348,7 @@ function coreLevel(s: CultivatorState, rules: RulesConfig): Level {
   return LEVELS[rules.realms.coreShares.filter((x) => share >= x - 1e-9).length]!;
 }
 
-/** The next level-up or breakthrough from the current realm and level; null in Spirit Realm. */
+/** The next level-up or breakthrough from the current realm and level; null in Immortal, which never breaks through (ruling 203). */
 export function nextStep(s: CultivatorState, rules: RulesConfig = RULES_V1): NextStep | null {
   const r = rules.realms;
   const p = s.progress;
@@ -276,9 +371,14 @@ export function nextStep(s: CultivatorState, rules: RulesConfig = RULES_V1): Nex
       if (i < 3) return step("level", share >= r.coreShares[i]! - 1e-9, "tribulations");
       return step("breakthrough", share >= 1 - 1e-9, "tribulations");
     }
-    case "nascent_soul": {
+    case "nascent_soul":
+    case "spirit_realm":
+    case "void_god":
+    case "golden_god":
+    case "true_god":
+    case "sovereign": {
       if (p.lockedAt === null) return step("breakthrough", false, "lock");
-      const set = nascentEntries(s);
+      const set = setEntries(s, realm);
       // At least one completed tribulation (ruling 95): a set emptied by deletions never transcends.
       const done = set.length > 0 && set.every(([, t]) => t.status === "passed" && t.completedAt !== null);
       return step("breakthrough", done, "tribulations");
@@ -324,10 +424,8 @@ function consumed(s: CultivatorState): string[] {
       return ids(foundationEntries(s));
     case "core_formation":
       return ids(completed(coreEntries(s)));
-    case "nascent_soul":
-      return ids(nascentEntries(s));
     default:
-      return [];
+      return isSetRealm(s.main.realm) ? ids(setEntries(s, s.main.realm)) : [];
   }
 }
 
@@ -339,13 +437,14 @@ function moveOn(s: CultivatorState, kind: NextStep["kind"], at: number): void {
     return;
   }
   close(s, leftovers(s, s.main.realm), at, "breakthrough");
+  // A set realm's lock is kept, in case a repent returns there (ruling 102).
+  if (isSetRealm(s.main.realm) && p.lockedAt !== null) p.locks[s.main.realm] = p.lockedAt;
   const next = NEXT_REALM[s.main.realm]!;
   s.main.realm = next;
-  p.level = next === "nascent_soul" || next === "spirit_realm" ? null : "early";
+  p.level = isSetRealm(next) || next === "immortal" ? null : "early";
   p.enteredAt = at;
   p.coreChosen = false;
-  // Spirit Realm keeps Nascent Soul's lock, in case a repent returns there (ruling 102).
-  if (next === "nascent_soul") p.lockedAt = null;
+  p.lockedAt = null;
 }
 
 /**
@@ -381,6 +480,7 @@ function earnLegendaryRoll(s: CultivatorState, step: ProgressStep, rules: RulesC
  * Called after every event.
  */
 export function advanceProgress(s: CultivatorState, at: number, rules: RulesConfig): void {
+  if (s.main.realm === "immortal") tallyImmortal(s, at);
   for (let guard = 0; guard < 32; guard++) {
     const next = nextStep(s, rules);
     if (!next || !next.ready) return;
@@ -390,12 +490,26 @@ export function advanceProgress(s: CultivatorState, at: number, rules: RulesConf
   }
 }
 
-/** At each midnight: a Nascent Soul set left unlocked at the end of its window is locked as it stands (ruling 79). */
+/** Immortal (ruling 203): each completed tribulation is recorded once, as a tally step, for the hall of fame. */
+function tallyImmortal(s: CultivatorState, at: number): void {
+  const tallied = new Set(s.progress.steps.filter((x) => x.kind === "tally" && !x.repented).flatMap((x) => x.tribulations));
+  const fresh = completed(entries(s, "immortal").filter(live))
+    .filter(([id]) => !tallied.has(id))
+    .sort(([, a], [, b]) => a.completedAt! - b.completedAt!);
+  for (const [id] of fresh) record(s, at, "tally", [id]);
+}
+
+/** Immortal tribulations completed, not undone by a repent (ruling 203). */
+export function immortalTally(state: CultivatorState): number {
+  return state.progress.steps.filter((x) => x.kind === "tally" && !x.repented).length;
+}
+
+/** At each midnight: a set left unlocked at the end of its window is locked as it stands (rulings 79, 199). */
 export function progressMidnight(s: CultivatorState, midnight: number, rules: RulesConfig): void {
   const p = s.progress;
-  if (s.main.realm !== "nascent_soul" || p.lockedAt !== null) return;
+  if (!isSetRealm(s.main.realm) || p.lockedAt !== null) return;
   if (midnight < p.enteredAt + rules.realms.lockWithinDays * DAY) return;
-  if (nascentEntries(s).length > 0) p.lockedAt = midnight;
+  if (setEntries(s, s.main.realm).length > 0) p.lockedAt = midnight;
   // Nothing declared yet: the window starts again.
   else p.enteredAt = midnight;
 }
@@ -484,17 +598,22 @@ function payQi(s: CultivatorState, base: number, rules: RulesConfig): void {
 }
 
 /**
- * A core discipline change (ruling 91): the old discipline's Core Formation
- * and Nascent Soul tribulations close at no cost, passed ones staying in the
- * record, and the cultivator returns to early Core Formation.
+ * A core discipline change (rulings 91, 202): the old discipline's
+ * tribulations from Core Formation up close at no cost, passed ones staying
+ * in the record, and the cultivator returns to early Core Formation, which
+ * unlocks the class. The studied and own disciplines go with the old core.
  */
 function changeCoreDiscipline(s: CultivatorState, at: number): void {
   const p = s.progress;
-  close(s, [...entries(s, "core_formation"), ...entries(s, "nascent_soul")], at, "discipline_change");
+  const above = Object.keys(REALM_STEP).filter((r) => r !== "qi_condensation" && r !== "foundation_establishment") as Realm[];
+  close(s, above.flatMap((r) => entries(s, r)), at, "discipline_change");
   s.main.realm = "core_formation";
   p.level = "early";
   p.enteredAt = at;
   p.lockedAt = null;
+  p.locks = {};
+  p.studied = [];
+  p.ownDiscipline = null;
   record(s, at, "restart");
 }
 
@@ -514,10 +633,11 @@ export function onAreaDecided(s: CultivatorState, e: EventOf<"AreaDecided">, rul
   if (prev !== null && realm !== "qi_condensation") {
     if (e.path !== "main") payQi(s, prices.areaChangeQi, rules);
     else if (realm === "foundation_establishment") payQi(s, prices.foundationSwitchQi, rules);
-    else if (realm === "core_formation" || realm === "nascent_soul") {
+    else {
+      // From Core Formation on, Spirit Realm and above included (ruling 202).
       payQi(s, prices.coreChangeQi, rules);
       changeCoreDiscipline(s, e.at);
-    } else violate("not_built", "changing discipline in Spirit Realm comes with Step 2");
+    }
   }
   p.areas[e.path] = e.choice;
 }
@@ -540,19 +660,49 @@ export function onCoreFormed(s: CultivatorState, e: EventOf<"CoreFormed">): void
   chooseClassAtCore(s, e.class, e.at);
 }
 
-export function onNascentSoulLocked(s: CultivatorState, e: EventOf<"NascentSoulLocked">, rules: RulesConfig): void {
+/** Lock the current set realm's set within 90 days of entering (rulings 79, 199); NascentSoulLocked is the older name, valid in Nascent Soul only. */
+export function onSetLocked(s: CultivatorState, e: EventOf<"NascentSoulLocked" | "TribulationSetLocked">, rules: RulesConfig): void {
   const p = s.progress;
-  if (s.main.realm !== "nascent_soul") violate("not_nascent_soul", "only Nascent Soul's set is locked");
+  if (e.type === "NascentSoulLocked" && s.main.realm !== "nascent_soul") violate("not_nascent_soul", "only Nascent Soul's set is locked");
+  if (!isSetRealm(s.main.realm)) violate("not_set_realm", "only Nascent Soul through Sovereign lock a set");
   if (p.lockedAt !== null) violate("already_locked", "the set is already locked");
   if (e.at > p.enteredAt + rules.realms.lockWithinDays * DAY) violate("lock_window_closed", "the set is locked within 90 days of entering");
-  if (nascentEntries(s).length === 0) violate("empty_set", "declare Nascent Soul's tribulations before locking them");
+  if (setEntries(s, s.main.realm).length === 0) violate("empty_set", "declare the set's tribulations before locking them");
   p.lockedAt = e.at;
+}
+
+/** Name new disciplines studied beside the core (ruling 201), from Spirit Realm on; free, and more can be added later. */
+export function onDisciplinesStudied(s: CultivatorState, e: EventOf<"DisciplinesStudied">): void {
+  const p = s.progress;
+  if (REALM_STEP[s.main.realm] < 2) violate("not_step_two", "new disciplines are named from Spirit Realm on");
+  const norm = (x: string) => x.trim().toLowerCase();
+  const core = p.areas.main === null ? null : norm(p.areas.main);
+  const fresh: string[] = [];
+  for (const d of e.disciplines) {
+    const name = d.trim();
+    if (name.length === 0) continue;
+    if (norm(name) === core) violate("core_discipline", "name a discipline other than your core");
+    if (![...p.studied, ...fresh].some((x) => norm(x) === norm(name))) fresh.push(name);
+  }
+  if (fresh.length === 0) violate("nothing_new", "these disciplines are already named");
+  p.studied.push(...fresh);
+}
+
+/** Name or rename the cultivator's own discipline (ruling 201), from Void God on; free, and a rename is logged in the integrity log. */
+export function onOwnDisciplineNamed(s: CultivatorState, e: EventOf<"OwnDisciplineNamed">): void {
+  const p = s.progress;
+  if (REALM_STEP[s.main.realm] < 3) violate("not_step_three", "your own discipline is named from Void God on");
+  const name = e.name.trim();
+  if (name.length === 0) violate("empty_name", "name the discipline");
+  if (p.ownDiscipline === name) violate("discipline_unchanged", "the discipline already has this name");
+  if (p.ownDiscipline !== null) s.main.flags.push({ at: e.at, code: "own_discipline_renamed", id: p.ownDiscipline, detail: name });
+  p.ownDiscipline = name;
 }
 
 /** Advance one level or realm, ignoring Qi and tribulations; free, logged, and with no legendary roll (ruling 84). */
 export function onRealmOverride(s: CultivatorState, e: EventOf<"RealmOverride">, rules: RulesConfig): void {
   const next = nextStep(s, rules);
-  if (!next) violate("final_realm", "Spirit Realm is the last realm built so far");
+  if (!next) violate("final_realm", "Immortal is the last realm: it never breaks through");
   // A class is mandatory to enter Core Formation (ruling 113).
   if (s.main.realm === "foundation_establishment" && next.kind === "breakthrough" && s.class.id === null) {
     if (e.class === undefined) violate("class_required", "an override out of Foundation picks the class");
@@ -653,9 +803,10 @@ export function onRepented(s: CultivatorState, e: EventOf<"Repented">, rules: Ru
     s.main.flags.push({ at: e.at, code: "tribulation_faked", id });
   }
 
-  // The realm left closes its tribulations and its lock (ruling 102).
+  // The realm left closes its tribulations and its lock (ruling 102); a set realm returned to gets its lock back.
   close(s, entries(s, realm), e.at, "repent");
-  if (realm === "nascent_soul") p.lockedAt = null;
+  p.lockedAt = isSetRealm(prev) ? (p.locks[prev] ?? null) : null;
+  delete p.locks[prev];
 
   // Drop to the previous realm, at the level its remaining passes reach (ruling 102; the second exception to ruling 85).
   s.main.realm = prev;
@@ -779,6 +930,8 @@ export interface RealmStatus {
   next: NextStep | null;
   /** Foundation: completed toward great circle (of 3); Core Formation and Nascent Soul: completed and set size. `awaiting`: claimed, waiting to be completed (ruling 169). */
   tribulations: { passed: number; total: number; awaiting: number } | null;
+  /** Immortal: tribulations completed there (ruling 203); null elsewhere. */
+  tally: number | null;
   dead: boolean;
 }
 
@@ -793,12 +946,14 @@ export function realmStatus(state: CultivatorState, rules: RulesConfig = RULES_V
     tribulations = { passed: foundationPasses(state).length, total: 3, awaiting: passed(f).length - completed(f).length };
   }
   if (realm === "core_formation") tribulations = count(coreEntries(state));
-  if (realm === "nascent_soul") tribulations = count(nascentEntries(state));
+  if (isSetRealm(realm)) tribulations = count(setEntries(state, realm));
+  if (realm === "immortal") tribulations = count(entries(state, "immortal").filter(live));
   return {
     realm,
     level: state.progress.level,
     next,
     tribulations,
+    tally: realm === "immortal" ? immortalTally(state) : null,
     dead: state.progress.diedAt !== null,
   };
 }

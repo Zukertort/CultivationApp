@@ -11,11 +11,12 @@
  */
 import { noPurchaseWhileDead } from "./shop.js";
 import type { ClassDrop, ClassId, Effort, EventOf, GearSlot } from "@cultivation/schema";
-import { GROWTH_COLORS, RULES_V1, type ClassGroup, type RulesConfig } from "./config.js";
+import { GROWTH_COLORS, REALM_STEP, RULES_V1, type ClassGroup, type RulesConfig } from "./config.js";
 import type { CultivatorState } from "./engine.js";
 import { violate } from "./errors.js";
 import { grantLegendary, legendarySlotOutcome } from "./gear.js";
 import { DAY } from "./time.js";
+import { classStepMultiplier } from "./factor.js";
 
 // ---- State ------------------------------------------------------------------
 
@@ -65,12 +66,13 @@ export function initialClass(): ClassState {
 
 // ---- Bonuses and coverage ---------------------------------------------------
 
-/** The current class's share of the additive pool (ruling 115); zero with no class. */
+/** The current class's share of the additive pool (rulings 115, 204); zero with no class. */
 export function classBonus(state: CultivatorState, rules: RulesConfig = RULES_V1): { gold: number; qi: number } {
   const id = state.class.id;
   if (id === null) return { gold: 0, qi: 0 };
   const c = rules.classes.table[id];
-  return { gold: c.gold, qi: c.qi };
+  const m = classStepMultiplier(state.main.realm, rules);
+  return { gold: c.gold * m, qi: c.qi * m };
 }
 
 export function classGroup(state: CultivatorState, rules: RulesConfig = RULES_V1): ClassGroup | null {
@@ -133,7 +135,7 @@ export function onClassChosen(s: CultivatorState, e: EventOf<"ClassChosen">, rul
   const realm = s.main.realm;
   if (s.class.id === null) violate("class_not_yet", "the class is chosen on leaving Foundation");
   if (s.class.id === e.class) violate("class_unchanged", "this is already the class");
-  if (realm === "spirit_realm") violate("class_locked", "the class locks on entering Spirit Realm");
+  if (REALM_STEP[realm] >= 2) violate("class_locked", "the class locks on entering Spirit Realm");
   // A class change is a purchase: none while dead (ruling 164).
   noPurchaseWhileDead(s);
   const price = rules.classes.changeGold;
@@ -144,17 +146,18 @@ export function onClassChosen(s: CultivatorState, e: EventOf<"ClassChosen">, rul
 
 // ---- Class drops ------------------------------------------------------------
 
-/** The class drop's chance for the current class (rulings 119-120); null with no class. */
+/** The class drop's chance for the current class (rulings 119-120); null with no class. The step multiplier (ruling 204) scales the bonus and the Unique chance, not the base. */
 export function classDropChance(state: CultivatorState, rules: RulesConfig = RULES_V1): { group: ClassGroup; chance: number } | null {
   const group = classGroup(state, rules);
   if (group === null) return null;
   const d = rules.classes.drop;
-  if (group === "unique") return { group, chance: d.uniqueLegendaryChance };
+  const m = classStepMultiplier(state.main.realm, rules);
+  if (group === "unique") return { group, chance: Math.min(1, d.uniqueLegendaryChance * m) };
   // Weakening colors and lower tiers never reduce it.
   const color = GROWTH_COLORS.includes(state.soul.color) ? (d.soulColorBonus[state.soul.color] ?? 0) : 0;
   const tier = d.tierBonus[state.companion.tier];
   const bonus = group === "soul" ? color : group === "body" ? tier : Math.max(color, tier);
-  return { group, chance: Math.min(1, d.chance + Math.max(0, bonus)) };
+  return { group, chance: Math.min(1, d.chance + Math.max(0, bonus) * m) };
 }
 
 /**

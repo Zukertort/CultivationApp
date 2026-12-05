@@ -133,7 +133,8 @@ export interface IntegrityFlag {
     | "died"
     | "revived"
     | "demon_deleted"
-    | "demon_renamed";
+    | "demon_renamed"
+    | "own_discipline_renamed";
   /** The task or tribulation; the progression step for an override; the realm left for a repent or death; the quest for a revival. */
   id: string;
   /** Edits and deletions: the price kind. Closures: why. Repents and deaths: the repent count in that realm. */

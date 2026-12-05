@@ -488,10 +488,34 @@ export const WearableUsed = z.object({
   legendary: z.boolean().optional(),
 });
 
-/** Locks Nascent Soul's tribulation set, within 90 days of entering (ruling 79). */
+/** Locks Nascent Soul's tribulation set, within 90 days of entering (ruling 79). Logs from rules 1.30.0 on use TribulationSetLocked. */
 export const NascentSoulLocked = z.object({
   ...base,
   type: z.literal("NascentSoulLocked"),
+});
+
+/** Locks the current realm's tribulation set, within 90 days of entering: Nascent Soul through Sovereign (rulings 79, 199). */
+export const TribulationSetLocked = z.object({
+  ...base,
+  type: z.literal("TribulationSetLocked"),
+});
+
+/**
+ * In Spirit Realm and above, names new disciplines studied beside the core
+ * (ruling 201): at least one is named on entering Spirit Realm, before its
+ * tribulations; more can be added later.
+ */
+export const DisciplinesStudied = z.object({
+  ...base,
+  type: z.literal("DisciplinesStudied"),
+  disciplines: z.array(z.string().min(1).max(200)).min(1).max(20),
+});
+
+/** In Void God and above, names (or renames) the cultivator's own discipline (ruling 201): named on entering Void God, before its tribulations. */
+export const OwnDisciplineNamed = z.object({
+  ...base,
+  type: z.literal("OwnDisciplineNamed"),
+  name: z.string().min(1).max(200),
 });
 
 /**
@@ -724,6 +748,9 @@ export const GameEvent = z.discriminatedUnion("type", [
   ClassDropRolled,
   WearableUsed,
   NascentSoulLocked,
+  TribulationSetLocked,
+  DisciplinesStudied,
+  OwnDisciplineNamed,
   Repented,
   RealmOverride,
   BreakthroughRolled,
