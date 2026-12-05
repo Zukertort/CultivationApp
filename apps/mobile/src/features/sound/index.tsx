@@ -1,5 +1,5 @@
 /**
- * The sound registry (MVP item 11, ruling 208): which sound each game moment
+ * The sound registry (MVP item 11, ruling 209): which sound each game moment
  * plays. Logged events play by type (EVENT_SOUND); a new legendary item plays
  * "legendary" over anything else; the avatar's animations play theirs
  * (AVATAR_SOUND, used by the avatar feature's caller). <LogSounds> watches
