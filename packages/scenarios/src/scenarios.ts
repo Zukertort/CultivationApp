@@ -443,6 +443,17 @@ export const SCENARIOS: readonly Scenario[] = [
   ),
   scenario(
     {
+      id: "golden-tickets",
+      title: "Golden tickets at Lion",
+      description: "Gym five times a week until the Lion's meter is full and five golden tickets wait for the roulette (Body tab).",
+      days: 150,
+      day: persona({ income: study, gym: [0, 1, 2, 3, 4] }, {}),
+      stop: (c) => c.s.goldenTickets >= 5,
+    },
+    (s) => [s.companion.tier === "lion" || `companion ${s.companion.tier}`, s.goldenTickets >= 5 || `${s.goldenTickets} golden tickets`],
+  ),
+  scenario(
+    {
       id: "soul-red",
       title: "Soul at Red, six demons",
       description: "Six heart demons, a new one every 2 weeks, fought with soul quests three times a week; all six defeated and the soul Red. Golden needs a seventh demon defeated (7 is the minimum).",
