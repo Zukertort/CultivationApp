@@ -114,7 +114,7 @@ describe("payouts", () => {
     expect(s.qi).toBeCloseTo(8 * 1.1, 9); // Horse +10% Qi on core tasks
     expect(s.gold).toBeCloseTo(5 * 1.2, 9); // Horse +20% gold
     const spun = apply(s, ev("RouletteSpun", T0 + 2 * H, { prize: "gold" }));
-    expect(spun.gold - s.gold).toBeCloseTo(100, 9); // no tier bonus outside Body and Main
+    expect(spun.gold - s.gold).toBeCloseTo(RULES_V1.roulette.goldPrize, 9); // no tier bonus outside Body and Main
   });
 
   it("applies the pose Qi bonus to every Qi gain", () => {
