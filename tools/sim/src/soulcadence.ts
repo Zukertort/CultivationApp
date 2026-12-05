@@ -1,7 +1,8 @@
 /**
  * Soul cadence (Roadmap part 5, no retuning): soul practice logged as
  * sessions (one soul quest hitting every demon, ruling 14; the app's "Log a
- * session"), with a new demon about every 6 weeks, against the old reference
+ * session"), with a new demon about every 6 weeks or only when the Soul
+ * screen's new-demon prompt appears (ruling 183), against the old reference
  * that stops at 7 demons. After Golden the middle loop is finding new demons.
  *
  * Reports, per persona over 4 years: the week each top color is first
@@ -12,7 +13,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DAY, SOUL_COLORS, WEEK, type SoulColor } from "@cultivation/rules";
+import { DAY, RULES_V1, SOUL_COLORS, WEEK, newDemonPrompt, type SoulColor } from "@cultivation/rules";
 import { Cultivator, routineDay, setupBasic, study } from "@cultivation/scenarios";
 
 const YEARS = 4;
@@ -22,8 +23,9 @@ interface Persona {
   label: string;
   /** Session days of the week (day % 7). */
   sessions: readonly number[];
-  /** A new demon every this many days. */
-  everyDays: number;
+  /** A new demon every this many days, or "prompt": only when the Soul screen's new-demon prompt appears (every demon
+   * defeated, at most one a week; rulings 4, 183). */
+  everyDays: number | "prompt";
   /** Stop adding demons at this many (Infinity: never). */
   maxDemons: number;
 }
@@ -32,6 +34,8 @@ const PERSONAS: Persona[] = [
   { label: "sessions 2x a week, a new demon every 6 weeks", sessions: [2, 6], everyDays: 42, maxDemons: Infinity },
   { label: "sessions 3x a week, a new demon every 6 weeks", sessions: [1, 3, 5], everyDays: 42, maxDemons: Infinity },
   { label: "sessions 1x a week, a new demon every 6 weeks", sessions: [3], everyDays: 42, maxDemons: Infinity },
+  { label: "sessions 2x a week, a new demon only when prompted", sessions: [2, 6], everyDays: "prompt", maxDemons: Infinity },
+  { label: "sessions 3x a week, a new demon only when prompted", sessions: [1, 3, 5], everyDays: "prompt", maxDemons: Infinity },
   { label: "reference: sessions 2x a week, a new demon every 2 weeks up to 7", sessions: [2, 6], everyDays: 14, maxDemons: 7 },
   { label: "reference: sessions 3x a week, a new demon every 2 weeks up to 7", sessions: [1, 3, 5], everyDays: 14, maxDemons: 7 },
 ];
@@ -43,7 +47,11 @@ function simulate(p: Persona) {
   setupBasic(c, { demon: false });
   const demons: string[] = [];
   for (let day = 0; day < DAYS; day++) {
-    if (day % p.everyDays === 0 && demons.length < p.maxDemons) {
+    const due =
+      p.everyDays === "prompt"
+        ? demons.length === 0 || newDemonPrompt(c.s.soul, c.at(day, 6), RULES_V1)?.nextAllowedAt === null
+        : day % p.everyDays === 0;
+    if (due && demons.length < p.maxDemons) {
       const id = `d${demons.length}`;
       if (c.now("HeartDemonCreated", c.at(day, 6), { demonId: id, name: id, positiveTasks: [{ taskId: `${id}+`, name: "Practice" }], negativeTasks: [] })) demons.push(id);
     }
