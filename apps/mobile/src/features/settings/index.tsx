@@ -2,12 +2,14 @@
 import { buildLabel } from "../../lib/build-info";
 import { Screen, T } from "../../lib/ui";
 import { ExportCard, NewJourneyCard } from "./data";
+import { SoundSettings } from "../sound";
 import { NotificationSettings } from "./notifications";
 
 export function SettingsScreen() {
   return (
     <Screen>
       <NotificationSettings />
+      <SoundSettings />
       <ExportCard />
       <NewJourneyCard />
       <T muted>{buildLabel()}</T>
