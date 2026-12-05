@@ -6,12 +6,11 @@
  * (repairs, the unarmored loss, vacations, gain potions) stay a fixed share of
  * a flat income.
  */
-import { GEAR_REALMS, REALM_STEP, RULES_V1, type PriceRealm, type Realm, type RulesConfig } from "./config.js";
+import { REALM_STEP, RULES_V1, type PriceRealm, type Realm, type RulesConfig } from "./config.js";
 
-/** The realm whose gear and shop prices apply: Spirit Realm's above it until every realm has gear. */
+/** The realm whose prices apply: every realm has its own (ruling 206). */
 export function priceRealm(realm: Realm): PriceRealm {
-  if (realm === "qi_condensation" || (GEAR_REALMS as readonly Realm[]).includes(realm)) return realm as PriceRealm;
-  return "spirit_realm";
+  return realm;
 }
 
 export function realmFactor(realm: Realm, rules: RulesConfig = RULES_V1): number {

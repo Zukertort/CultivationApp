@@ -44,7 +44,7 @@ pnpm install
 pnpm test        # Vitest in every package
 pnpm typecheck
 pnpm sim         # run the economy simulator
-pnpm sim:ascent  # the climb through Immortal (about 11 minutes, outside pnpm sim)
+pnpm sim:ascent  # the climb through Immortal (about 25 minutes, outside pnpm sim)
 pnpm --filter @cultivation/mobile check:release   # architecture check, release bundles, web smoke test
 ```
 

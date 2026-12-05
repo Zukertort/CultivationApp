@@ -31,6 +31,12 @@ const ROBE_COLOR: Record<GearRealm, string> = {
   core_formation: "Yellow",
   nascent_soul: "Blue",
   spirit_realm: "Green",
+  // Ruling 206: cosmetic defaults, to review.
+  void_god: "Indigo",
+  golden_god: "Gold",
+  true_god: "Crimson",
+  sovereign: "Violet",
+  immortal: "Silver",
 };
 
 export function gearName(i: Pick<GearItem, "kind" | "slot" | "realm"> & { name?: string | undefined }): string {

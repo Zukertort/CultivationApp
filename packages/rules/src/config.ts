@@ -316,10 +316,20 @@ export interface TierRules {
   breakthroughLegendaryChance: number;
 }
 
-/** Realms gear exists for (rulings 137-139): from Foundation, where the first free robe is given, to Spirit Realm. */
-export const GEAR_REALMS = ["foundation_establishment", "core_formation", "nascent_soul", "spirit_realm"] as const;
+/** Realms gear exists for (rulings 137-139, 206): from Foundation, where the first free robe is given, to Immortal. */
+export const GEAR_REALMS = [
+  "foundation_establishment",
+  "core_formation",
+  "nascent_soul",
+  "spirit_realm",
+  "void_god",
+  "golden_god",
+  "true_god",
+  "sovereign",
+  "immortal",
+] as const;
 export type GearRealm = (typeof GEAR_REALMS)[number];
-/** Realms with their own shop prices; realms above Spirit Realm (Step 2+) use Spirit Realm's. */
+/** Realms with their own prices: every realm (ruling 206). */
 export const PRICE_REALMS = ["qi_condensation", ...GEAR_REALMS] as const;
 export type PriceRealm = (typeof PRICE_REALMS)[number];
 /** Robe: the free armor given on first entering a realm; shop: bought; legendary: from a legendary roll, never bought (ruling 176). */
@@ -445,7 +455,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.30.0",
+  version: "1.31.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -469,7 +479,19 @@ export const RULES_V1: RulesConfig = Object.freeze({
   // About a third of a daily mid study session.
   lionPetQi: 3,
   rest: {
-    vacationGoldPerDay: { qi_condensation: 14, foundation_establishment: 17, core_formation: 18, nascent_soul: 18, spirit_realm: 18 },
+    // Flat above Nascent Soul: recurring costs don't scale (rulings 161, 172, 206).
+    vacationGoldPerDay: {
+      qi_condensation: 14,
+      foundation_establishment: 17,
+      core_formation: 18,
+      nascent_soul: 18,
+      spirit_realm: 18,
+      void_god: 18,
+      golden_god: 18,
+      true_god: 18,
+      sovereign: 18,
+      immortal: 18,
+    },
     vacationMaxDays: 14,
     vacationWindowDays: 91,
     vacationMaxDaysPerWindow: 30,
@@ -490,7 +512,7 @@ export const RULES_V1: RulesConfig = Object.freeze({
   },
   scales: { goldBonusEach: 0.1, qiBonusEach: 0.05, forWings: 9 },
   wings: { goldBonus: 1.0, qiBonus: 0.5 },
-  potions: { legendaryShare: 0.5, gain: { bonus: 0.1, hours: 24, gold: { qi_condensation: 42, foundation_establishment: 42, core_formation: 46, nascent_soul: 46, spirit_realm: 46 } }, legendary: { chanceBonus: 0.05 } },
+  potions: { legendaryShare: 0.5, gain: { bonus: 0.1, hours: 24, gold: { qi_condensation: 42, foundation_establishment: 42, core_formation: 46, nascent_soul: 46, spirit_realm: 46, void_god: 46, golden_god: 46, true_god: 46, sovereign: 46, immortal: 46 } }, legendary: { chanceBonus: 0.05 } },
   notifications: { maxPerDay: 3, horizonDays: 14, companionHungryFraction: 0.05, defaultReminderMinutes: 9 * 60 },
   soul: {
     startHp: 50,
@@ -676,29 +698,84 @@ export const RULES_V1: RulesConfig = Object.freeze({
         core_formation: { qi: 16, gold: 4 },
         nascent_soul: { qi: 32, gold: 4 },
         spirit_realm: { qi: 64, gold: 4 },
+        void_god: { qi: 128, gold: 4 },
+        golden_god: { qi: 256, gold: 4 },
+        true_god: { qi: 512, gold: 4 },
+        sovereign: { qi: 1024, gold: 4 },
+        immortal: { qi: 2048, gold: 4 },
       },
       shop: {
         foundation_establishment: { qi: 12, gold: 6 },
         core_formation: { qi: 24, gold: 6 },
         nascent_soul: { qi: 48, gold: 6 },
         spirit_realm: { qi: 96, gold: 6 },
+        void_god: { qi: 192, gold: 6 },
+        golden_god: { qi: 384, gold: 6 },
+        true_god: { qi: 768, gold: 6 },
+        sovereign: { qi: 1536, gold: 6 },
+        immortal: { qi: 3072, gold: 6 },
       },
       legendary: {
         foundation_establishment: { qi: 20, gold: 10 },
         core_formation: { qi: 40, gold: 10 },
         nascent_soul: { qi: 80, gold: 10 },
         spirit_realm: { qi: 160, gold: 10 },
+        void_god: { qi: 320, gold: 10 },
+        golden_god: { qi: 640, gold: 10 },
+        true_god: { qi: 1280, gold: 10 },
+        sovereign: { qi: 2560, gold: 10 },
+        immortal: { qi: 5120, gold: 10 },
       },
     },
     weapon: {
-      // Shop 2, 4, 8, 16%; legendary 1.5x the shop item (ruling 171).
-      shop: { foundation_establishment: 0.02, core_formation: 0.04, nascent_soul: 0.08, spirit_realm: 0.16 },
-      legendary: { foundation_establishment: 0.03, core_formation: 0.06, nascent_soul: 0.12, spirit_realm: 0.24 },
+      // Shop 2, 4, 8, 16% to Spirit Realm, doubling on to Immortal's 512%; legendary 1.5x the shop item (rulings 171, 206).
+      shop: {
+        foundation_establishment: 0.02,
+        core_formation: 0.04,
+        nascent_soul: 0.08,
+        spirit_realm: 0.16,
+        void_god: 0.32,
+        golden_god: 0.64,
+        true_god: 1.28,
+        sovereign: 2.56,
+        immortal: 5.12,
+      },
+      legendary: {
+        foundation_establishment: 0.03,
+        core_formation: 0.06,
+        nascent_soul: 0.12,
+        spirit_realm: 0.24,
+        void_god: 0.48,
+        golden_god: 0.96,
+        true_god: 1.92,
+        sovereign: 3.84,
+        immortal: 7.68,
+      },
     },
     shopGold: {
       // Foundation: about 5 and 7 days of physical-practice income (ruling 159); one-time prices double per realm (ruling 172).
-      armor: { foundation_establishment: 84, core_formation: 168, nascent_soul: 336, spirit_realm: 672 },
-      weapon: { foundation_establishment: 117, core_formation: 234, nascent_soul: 468, spirit_realm: 936 },
+      armor: {
+        foundation_establishment: 84,
+        core_formation: 168,
+        nascent_soul: 336,
+        spirit_realm: 672,
+        void_god: 1344,
+        golden_god: 2688,
+        true_god: 5376,
+        sovereign: 10752,
+        immortal: 21504,
+      },
+      weapon: {
+        foundation_establishment: 117,
+        core_formation: 234,
+        nascent_soul: 468,
+        spirit_realm: 936,
+        void_god: 1872,
+        golden_god: 3744,
+        true_god: 7488,
+        sovereign: 14976,
+        immortal: 29952,
+      },
     },
     valueFactor: { robe: 0.5, shop: 1, legendary: 2 },
     sellShare: 0.7,

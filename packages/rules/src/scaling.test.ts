@@ -84,8 +84,7 @@ describe("realm scaling (rulings 169-172)", () => {
     expect(completionCost("nascent_soul")).toBe(1400);
     expect(completionCost("spirit_realm")).toBe(2800);
     expect(completionCost("immortal")).toBe(350 * 256);
-    expect((["void_god", "golden_god", "true_god", "sovereign", "immortal"] as const).map((r) => realmFactor(r))).toEqual([16, 32, 64, 128, 256]);
-    expect(GEAR_REALMS.map((r) => realmFactor(r))).toEqual([1, 2, 4, 8]);
+    expect(GEAR_REALMS.map((r) => realmFactor(r))).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256]);
   });
 
   it("doubles one-time gear prices per realm, but keeps repairs and the unarmored loss at Foundation's (fixed share of a flat income)", () => {

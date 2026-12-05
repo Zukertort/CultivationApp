@@ -1,5 +1,5 @@
 /**
- * The climb through Immortal on its own (`pnpm sim:ascent`): about 11 minutes,
+ * The climb through Immortal on its own (`pnpm sim:ascent`): about 25 minutes,
  * so it stays out of `pnpm sim`. See ./ascent.ts.
  */
 import { mkdirSync } from "node:fs";

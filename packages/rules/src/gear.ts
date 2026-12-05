@@ -74,6 +74,12 @@ export const LEGENDARY_NAMES: Record<GearRealm, Record<GearSlot, readonly [strin
   core_formation: { armor: ["Golden Core Mantle", "Amber Scale Armor"], weapon: ["Sunforge Saber", "Golden Crane Halberd"] },
   nascent_soul: { armor: ["Azure Soul Raiment", "Tidal Mirror Plate"], weapon: ["Azure Dragon Glaive", "Starfall Sword"] },
   spirit_realm: { armor: ["Verdant Spirit Shroud", "Thousand-Leaf Armor"], weapon: ["Spirit Willow Whip", "Emerald Thunder Blade"] },
+  // Ruling 206: cosmetic defaults, to review.
+  void_god: { armor: ["Starless Void Mantle", "Hollow Night Carapace"], weapon: ["Void Rend Saber", "Abyssal Star Spear"] },
+  golden_god: { armor: ["Sunthrone Raiment", "Aureate Dragon Plate"], weapon: ["Golden Dawn Sword", "Radiant Sun Halberd"] },
+  true_god: { armor: ["Truthweave Vestment", "Crimson Lotus Aegis"], weapon: ["Heaven-Splitting Blade", "Crimson Phoenix Glaive"] },
+  sovereign: { armor: ["Sovereign Cloud Robe", "Nine Realms Bastion"], weapon: ["Mandate of Heaven Sword", "Throne Dragon Spear"] },
+  immortal: { armor: ["Eternal Dao Robe", "Undying Jade Armor"], weapon: ["Endless Dao Sword", "Primordial Chaos Staff"] },
 };
 
 export type GearLossReason = "broken" | "repent" | "soul" | "death";
