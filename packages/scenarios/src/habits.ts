@@ -14,7 +14,7 @@
  * avatar dies it completes a revival quest of two week-long projects.
  */
 import { OATH_TEXT, REPENT_OATH, TRIBULATION_OATH, type ClassId } from "@cultivation/schema";
-import { DAY, awaitingCompletion, realmStatus, tribulationStatus } from "@cultivation/rules";
+import { DAY, REALM_STEP, awaitingCompletion, isSetRealm, realmStatus, tribulationStatus, type Realm } from "@cultivation/rules";
 import type { Cultivator } from "./cultivator.js";
 
 // ---- Income habits ----------------------------------------------------------
@@ -97,6 +97,9 @@ export interface Habits {
   /** The class chosen with CoreFormed at the end of Foundation (default monk). */
   class?: ClassId;
 }
+
+/** Tribulation id prefixes by set realm. */
+const SET_TAG: Partial<Record<Realm, string>> = { nascent_soul: "ns", spirit_realm: "sr", void_god: "vg", golden_god: "gg", true_god: "tg", sovereign: "sv" };
 
 interface Plan {
   passDay: number;
@@ -184,12 +187,20 @@ export function tribulationPlan(h: Habits) {
     } else if (now === "core_formation" && (status.tribulations?.total ?? 0) === 0) {
       if (h.eager) for (let k = 1; k <= 5; k++) declare(c, `cf${day}-${k}`, day, 1, day + 1);
       else for (let k = 1; k <= 6; k++) declare(c, `cf${day}-${k}`, day, 60 * k, day + 60 * k - 10);
-    } else if (now === "nascent_soul") {
+    } else if (isSetRealm(now)) {
+      // Step 2+: name the disciplines on entering, before the set (ruling 201).
+      if (REALM_STEP[now] >= 2 && c.s.progress.studied.length === 0) c.now("DisciplinesStudied", at, { disciplines: ["a second discipline"] });
+      if (REALM_STEP[now] >= 3 && c.s.progress.ownDiscipline === null) c.now("OwnDisciplineNamed", at, { name: "my own discipline" });
+      const tag = SET_TAG[now]!;
       if (h.eager && open.length === 0 && c.s.progress.lockedAt === null) {
-        declare(c, `ns${day}`, day, 1, day + 1);
-        c.now("NascentSoulLocked", at, {});
-      } else if (open.length === 0 && c.s.progress.lockedAt === null) for (const m of [6, 8, 10, 12]) declare(c, `ns${day}-${m}`, day, m * 30, day + m * 30 - 10);
-      else if (c.s.progress.lockedAt === null && day - c.dayOf(c.s.progress.enteredAt) >= 30) c.now("NascentSoulLocked", at, {});
+        declare(c, `${tag}${day}`, day, 1, day + 1);
+        c.now("TribulationSetLocked", at, {});
+      } else if (open.length === 0 && c.s.progress.lockedAt === null) for (const m of [6, 8, 10, 12]) declare(c, `${tag}${day}-${m}`, day, m * 30, day + m * 30 - 10);
+      else if (c.s.progress.lockedAt === null && day - c.dayOf(c.s.progress.enteredAt) >= 30) c.now("TribulationSetLocked", at, {});
+    } else if (now === "immortal" && open.length === 0) {
+      // Endless tribulations, one a year (ruling 203).
+      if (h.eager) declare(c, `im${day}`, day, 1, day + 1);
+      else declare(c, `im${day}`, day, 365, day + 355);
     }
   };
 }

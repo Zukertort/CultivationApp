@@ -17,7 +17,7 @@ import { addDebt, addPotion, potionKind } from "./economy.js";
 import { violate } from "./errors.js";
 import { effectiveDeadline, markActivity, type Due } from "./main.js";
 import { gearOnFailure } from "./gear.js";
-import { checkClaimable, checkDeclarable, failureQiLoss, isUnlockedNascent } from "./realm.js";
+import { checkClaimable, checkDeclarable, failureQiLoss, isUnlockedSet, tribulationAddPrice } from "./realm.js";
 import { DAY, MINUTE } from "./time.js";
 import { completionCost, realmFactor } from "./factor.js";
 import { noPurchaseWhileDead } from "./shop.js";
@@ -77,7 +77,7 @@ export interface TribulationState {
   pendingRolls: Record<string, PendingTribulationRoll>;
   drops: Record<MainQuestDrop, number>;
   /** What failures, edits and deletions took, debt they left included; `debt` is that debt on its own (rulings 148, 156). */
-  spent: { failures: Cost; edits: Cost; deletions: Cost; debt: { qi: number; gold: number } };
+  spent: { failures: Cost; edits: Cost; deletions: Cost; additions: Cost; debt: { qi: number; gold: number } };
   /** The largest Qi a single failure took, for the simulator and the integrity view (ruling 80). */
   largestFailureQi: number;
   /** Qi paid completing tribulations (ruling 169), for the simulator. */
@@ -91,7 +91,7 @@ export function initialTribulations(): TribulationState {
     lastRollAt: null,
     pendingRolls: {},
     drops: { none: 0, gain_potion: 0, legendary_potion: 0 },
-    spent: { failures: cost(), edits: cost(), deletions: cost(), debt: { qi: 0, gold: 0 } },
+    spent: { failures: cost(), edits: cost(), deletions: cost(), additions: cost(), debt: { qi: 0, gold: 0 } },
     largestFailureQi: 0,
     completionQi: 0,
   };
@@ -199,7 +199,7 @@ export function tribulationEditPrice(state: CultivatorState, tribulationId: stri
   const t = get(state, tribulationId);
   const r = rules.tribulations;
   if (at - t.declaredAt <= r.freeEditMinutes * MINUTE) return { qi: 0, gold: 0, kind: "free" };
-  if (isUnlockedNascent(state, t)) return { qi: 0, gold: 0, kind: "unlocked" };
+  if (isUnlockedSet(state, t)) return { qi: 0, gold: 0, kind: "unlocked" };
   const k = realmFactor(state.main.realm, rules);
   if (statusAt(state, t, at) === "failed" || !t.due) return { qi: r.editQi * k, gold: 0, kind: "failed" };
   const span = effectiveDeadline(t.due, state.rest, at) - t.spanStart;
@@ -227,7 +227,7 @@ export function tribulationDeletePrice(
     const k = 1 + r.deleteOpenExtra;
     return { qi: failureQiLoss(state, rules) * k, gold: r.failure.gold * k, kind: "faked" };
   }
-  if (isUnlockedNascent(state, t)) return { qi: 0, gold: 0, kind: "unlocked" };
+  if (isUnlockedSet(state, t)) return { qi: 0, gold: 0, kind: "unlocked" };
   if (statusAt(state, t, at) === "failed") return { qi: r.deleteFailedQi * realmFactor(state.main.realm, rules), gold: 0, kind: "failed" };
   const k = 1 + r.deleteOpenExtra;
   return { qi: failureQiLoss(state, rules) * k, gold: r.failure.gold * k, kind: "open" };
@@ -245,7 +245,9 @@ export function onTribulationDeclared(s: CultivatorState, e: EventOf<"Tribulatio
   if (s.tribulations.items[e.tribulationId]) violate("duplicate_tribulation", `tribulation ${e.tribulationId} already exists`);
   checkDeclarable(s);
   checkDeadline(e.deadline, e.at, rules);
-  // Adding is free in Step 1 (ruling 67); Step 2+ prices come with Step 2.
+  // Adding is free in Step 1 (ruling 67); in a Step 2+ set realm after its lock it costs Qi (ruling 200).
+  const addQi = tribulationAddPrice(s, rules);
+  if (addQi > 0) pay(s, addQi, 0, s.tribulations.spent.additions);
   s.tribulations.items[e.tribulationId] = {
     title: e.title,
     criteria: e.criteria,

@@ -8,12 +8,16 @@ import {
   applyEvent,
   awaitingCompletion,
   breakthroughRollOutcome,
+  classBonus,
+  classDropChance,
   conqueredTribulations,
   failureQiLoss,
   foundationPasses,
   pendingBreakthroughRolls,
   pendingTribulationRolls,
+  nextStep,
   realmStatus,
+  tribulationAddPrice,
   tribulationDeletePrice,
   tribulationEditPrice,
   type CultivatorState,
@@ -296,8 +300,8 @@ describe("Nascent Soul (rulings 79, 95)", () => {
     s = apply(s, ...pass("late", T0 + 5 * DAY));
     expect(where(s)).toEqual(["spirit_realm", null]);
     expect(s.qi).toBe(5000 - 3 * 1400);
-    expect(code(() => applyEvent(s, ev("RealmOverride", T0 + 6 * DAY, { class: "monk" })))).toBe("final_realm");
-    expect(code(() => applyEvent(s, declare("x", T0 + 6 * DAY)))).toBe("not_built");
+    // Spirit Realm's tribulations wait for a studied discipline (ruling 201).
+    expect(code(() => applyEvent(s, declare("x", T0 + 6 * DAY)))).toBe("name_disciplines_first");
   });
 
   it("closes the explicit lock after 90 days and locks what is declared at the next midnight", () => {
@@ -620,5 +624,110 @@ describe("faked passes of the current realm (ruling 126)", () => {
 
   it("rejects deleting a pass of an earlier realm: that is a repent", () => {
     expect(code(() => applyEvent(honestNascent(), del("a", T0 + 6 * DAY)))).toBe("tribulation_passed");
+  });
+});
+
+describe("Step 2+ realms (rulings 199-205)", () => {
+  const lockSet = (at: number) => ev("TribulationSetLocked", at, {});
+  const study = (at: number, ...disciplines: string[]) => ev("DisciplinesStudied", at, { disciplines });
+  const own = (at: number, name: string) => ev("OwnDisciplineNamed", at, { name });
+  /** n climbs from Qi Condensation: 12 reach Nascent Soul, 13 Spirit Realm, 14 Void God, 18 Immortal (deciding Main is the first level-up). */
+  const at = (n: number, qi = 10_000_000) => withQi(replay([created, interview, decide("main", "Mathematics", T0), ...overrides(n - 1)]), qi);
+
+  it("names a studied discipline before Spirit Realm's set, other than the core; more can be added", () => {
+    expect(code(() => applyEvent(at(12), study(T0 + H, "Biology")))).toBe("not_step_two");
+    let s = at(13);
+    expect(where(s)).toEqual(["spirit_realm", null]);
+    expect(code(() => applyEvent(s, study(T0 + H, "mathematics")))).toBe("core_discipline");
+    s = apply(s, study(T0 + H, "Biology"));
+    expect(code(() => applyEvent(s, study(T0 + 2 * H, "biology")))).toBe("nothing_new");
+    s = apply(s, study(T0 + 2 * H, "Biology", "Music"));
+    expect(s.progress.studied).toEqual(["Biology", "Music"]);
+  });
+
+  it("runs Spirit Realm like Nascent Soul: free before the lock, 20 Qi x 8 to add after it, 2,800 Qi per completion, then Void God", () => {
+    let s = apply(at(13, 100_000), study(T0 + H, "Biology"), declare("a", T0 + H, 200), declare("b", T0 + H, 200));
+    expect(code(() => applyEvent(s, claim("a", T0 + 2 * H)))).toBe("not_locked");
+    expect(tribulationEditPrice(s, "a", T0 + 3 * H)).toMatchObject({ qi: 0, kind: "unlocked" });
+    expect(tribulationAddPrice(s)).toBe(0);
+    s = apply(s, lockSet(T0 + DAY));
+    expect(tribulationAddPrice(s)).toBe(160);
+    // Editing and deleting cost Step 1's prices times the factor (ruling 200): 20 x 8 early.
+    expect(tribulationEditPrice(s, "a", T0 + 2 * DAY)).toMatchObject({ qi: 160, kind: "early" });
+    s = apply(s, declare("c", T0 + 2 * DAY, 200));
+    expect(s.qi).toBe(100_000 - 160);
+    expect(s.tribulations.spent.additions).toMatchObject({ qi: 160, count: 1 });
+    s = apply(s, ...pass("a", T0 + 3 * DAY), ...pass("b", T0 + 4 * DAY), ...pass("c", T0 + 5 * DAY));
+    expect(where(s)).toEqual(["void_god", null]);
+    expect(s.qi).toBe(100_000 - 160 - 3 * 2800);
+    // Void God's breakthrough roll base is 40% (ruling 204).
+    expect(pendingBreakthroughRolls(s).at(-1)?.chance).toBeCloseTo(0.4, 9);
+    expect(conqueredTribulations(s, "spirit_realm").map((x) => x.tribulationId)).toEqual(["a", "b", "c"]);
+  });
+
+  it("names the own discipline before Void God's set; a rename is free and logged", () => {
+    expect(code(() => applyEvent(apply(at(13), study(T0 + H, "Biology")), own(T0 + H, "Biomath")))).toBe("not_step_three");
+    let s = apply(at(14), study(T0 + H, "Biology"));
+    expect(code(() => applyEvent(s, declare("x", T0 + H)))).toBe("name_own_discipline_first");
+    s = apply(s, own(T0 + H, "Biomath"), own(T0 + 2 * H, "Mathematical biology"), declare("x", T0 + 3 * H));
+    expect(s.progress.ownDiscipline).toBe("Mathematical biology");
+    expect(flags(s, "own_discipline_renamed")).toHaveLength(1);
+    expect(s.tribulations.items.x?.realm).toBe("void_god");
+  });
+
+  it("climbs by override to Immortal, which never breaks through: no lock, and each completed tribulation adds to the tally and the hall of fame", () => {
+    let s = at(18, 1_000_000);
+    expect(where(s)).toEqual(["immortal", null]);
+    expect(nextStep(s)).toBeNull();
+    expect(code(() => applyEvent(s, ev("RealmOverride", T0 + H, {})))).toBe("final_realm");
+    expect(code(() => applyEvent(s, lockSet(T0 + H)))).toBe("not_set_realm");
+    s = apply(s, study(T0 + H, "Biology"), own(T0 + H, "Biomath"), declare("i1", T0 + H, 100), declare("i2", T0 + H, 100));
+    expect(tribulationAddPrice(s)).toBe(0);
+    s = apply(s, ...pass("i1", T0 + 2 * DAY));
+    // 256K per completion.
+    expect(s.qi).toBe(1_000_000 - 350 * 256);
+    expect(realmStatus(s)).toMatchObject({ realm: "immortal", tally: 1, tribulations: { passed: 1, total: 2, awaiting: 0 } });
+    s = apply(s, ...pass("i2", T0 + 3 * DAY), declare("i3", T0 + 3 * DAY, 100));
+    expect(where(s)).toEqual(["immortal", null]);
+    expect(realmStatus(s).tally).toBe(2);
+    expect(conqueredTribulations(s, "immortal").map((x) => x.tribulationId)).toEqual(["i1", "i2"]);
+  });
+
+  it("changes the core discipline from Spirit Realm on like ruling 91: back to early Core Formation, which unlocks the class", () => {
+    let s = apply(at(13), study(T0 + H, "Biology"), declare("a", T0 + H, 200));
+    expect(code(() => applyEvent(s, ev("ClassChosen", T0 + H, { class: "bard" })))).toBe("class_locked");
+    const qi = s.qi;
+    s = apply(s, decide("main", "Physics", T0 + 2 * H));
+    expect(where(s)).toEqual(["core_formation", "early"]);
+    expect(qi - s.qi).toBe(275 * 8);
+    expect(s.tribulations.items.a?.status).toBe("closed");
+    expect([s.progress.studied, s.progress.ownDiscipline]).toEqual([[], null]);
+    s = apply(s, ev("ClassChosen", T0 + 3 * H, { class: "bard" }));
+    expect(s.class.id).toBe("bard");
+  });
+
+  it("multiplies the class bonuses, the drop bonus and the Unique chance by the step (ruling 204)", () => {
+    expect(classBonus(at(12))).toEqual({ gold: 0.15, qi: 0.05 });
+    expect(classBonus(at(13)).gold).toBeCloseTo(0.3, 9);
+    expect(classBonus(at(18)).qi).toBeCloseTo(0.35, 9);
+    expect(classDropChance(at(13))?.chance).toBeCloseTo(0.12, 9);
+    expect(classDropChance(at(18))?.chance).toBeCloseTo(0.42, 9);
+  });
+
+  it("restores the set realm's lock when a repent returns there", () => {
+    let s = apply(at(13, 100_000), study(T0 + H, "Biology"), declare("a", T0 + H, 200), lockSet(T0 + DAY), ...pass("a", T0 + 2 * DAY));
+    expect(where(s)).toEqual(["void_god", null]);
+    expect(s.progress.lockedAt).toBeNull();
+    s = apply(s, repent(T0 + 3 * DAY, ["a"]));
+    expect(where(s)).toEqual(["spirit_realm", null]);
+    expect(s.progress.lockedAt).toBe(T0 + DAY);
+    expect(s.tribulations.items.a?.status).toBe("failed");
+  });
+
+  it("keeps every realm's purpose, with a self-check from Spirit Realm on (ruling 205)", () => {
+    for (const r of ["spirit_realm", "void_god", "golden_god", "true_god", "sovereign", "immortal"] as const) {
+      expect(REALM_TRIBULATION_PURPOSE[r].good.length).toBeGreaterThan(0);
+      expect(REALM_TRIBULATION_PURPOSE[r].selfCheck).toMatch(/\?$/);
+    }
   });
 });

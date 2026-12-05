@@ -8,11 +8,17 @@ import {
   RULES_V1,
   completionCost,
   effectiveDeadline,
+  isSetRealm,
+  previousRealm,
+  realmFactor,
+  realmStatus,
+  tribulationAddPrice,
   tribulationDeletePrice,
   tribulationEditPrice,
   tribulationStatus,
   type Tribulation,
 } from "@cultivation/rules";
+import { DisciplinesCard } from "../features/disciplines";
 import { useAdvice, useAdvisor } from "../lib/advisor";
 import { CompletionCard } from "../lib/completion";
 import { EvidencePicker } from "../lib/evidence";
@@ -37,10 +43,22 @@ const REALM_INTRO: Record<string, { next: string; question: string }> = {
     next: "Define the achievements that would make you an expert, then lock the set within 90 days. Claims open after the lock; completing every one transcends to Spirit Realm.",
     question: "Am I an expert, or am I lacking something?",
   },
-  spirit_realm: { next: "Progression continues with Step 2.", question: "What would I combine into my own dao?" },
+  spirit_realm: {
+    next: "Step 2. Name a new discipline to study beside your core, then define the set that combines them into your own dao and lock it within 90 days. Completing every one breaks through to Void God.",
+    question: "Do I know the bases to create a new discipline?",
+  },
+  void_god: {
+    next: "Name your own discipline, then define the set that earns it recognition and lock it within 90 days. Completing every one breaks through to Golden God.",
+    question: "Is my discipline recognized as real?",
+  },
+  golden_god: { next: "Define the set that turns recognition into real-world achievements, and lock it within 90 days.", question: "Do people follow my path?" },
+  true_god: { next: "Define the set that builds a community with its own rules, and lock it within 90 days.", question: "Do my followers pursue the path on their own?" },
+  sovereign: { next: "Define the set that sustains your legacy over years, and lock it within 90 days. Completing it makes you Immortal.", question: "Is there anything left for me to learn or achieve?" },
+  immortal: {
+    next: "Immortal never breaks through. Declare tribulations that challenge your own dao, endlessly; each one completed adds to your tally and the hall of fame.",
+    question: "Can any tribulation still break me?",
+  },
 };
-
-const PREVIOUS: Record<string, string> = { nascent_soul: "core_formation", spirit_realm: "nascent_soul" };
 
 export default function Trials() {
   const { state, now, log } = useStore();
@@ -55,7 +73,9 @@ export default function Trials() {
   const active = items.filter((x) => x.st === "open" || x.st === "failed");
   const passed = items.filter((x) => x.st === "passed" && x.t.realm === realm && x.t.closedAt === null);
   const past = items.filter((x) => !active.includes(x) && !passed.includes(x));
-  const declarable = realm !== "qi_condensation" && realm !== "spirit_realm";
+  const declarable = realm !== "qi_condensation";
+  const previous = previousRealm(realm);
+  const status = realmStatus(state);
   const { entered } = useLocalSearchParams<{ entered?: string }>();
   const intro = REALM_INTRO[realm];
 
@@ -75,27 +95,29 @@ export default function Trials() {
             <T>{purpose.purpose}</T>
             {purpose.good.length ? <T muted>Good: {purpose.good.join("; ")}.</T> : null}
             {purpose.bad.length ? <T muted>Not tribulations: {purpose.bad.join("; ")}.</T> : null}
+            {purpose.selfCheck ? <T muted>Ask yourself: {purpose.selfCheck}</T> : null}
             <T muted>{purpose.note}</T>
           </>
-        ) : realm === "spirit_realm" ? (
-          <T muted>Spirit Realm&apos;s tribulations come with Step 2.</T>
         ) : null}
+        {status.tally !== null ? <T style={{ color: C.gold }}>{`Immortal tally: ${status.tally} tribulation${status.tally === 1 ? "" : "s"} completed`}</T> : null}
       </Card>
+
+      <DisciplinesCard />
 
       <Note text={note?.text ?? null} error={note?.error} />
 
-      {realm === "nascent_soul" && p.lockedAt === null ? (
+      {isSetRealm(realm) && p.lockedAt === null ? (
         <Card title="Lock the set">
           <T muted>
             Until the lock, edits and deletions are free and claims wait. Lock by {when(p.enteredAt + RULES_V1.realms.lockWithinDays * DAY)}, or the set locks as it stands. After
-            it, adding stays free and edits and deletions cost the normal prices.
+            it, {realm === "nascent_soul" ? "adding stays free" : `adding costs ${RULES_V1.tribulations.addAfterLockQi * realmFactor(realm)} Qi`} and edits and deletions cost the normal prices.
           </T>
           <Button
             label="Lock the set"
             onPress={() =>
-              Alert.alert("Lock Nascent Soul's set?", "Claims open; edits and deletions start to cost.", [
+              Alert.alert(`Lock ${words(realm)}'s set?`, "Claims open; edits and deletions start to cost.", [
                 { text: "Not yet", style: "cancel" },
-                { text: "Lock", onPress: () => void log({ type: "NascentSoulLocked" }).then((r) => result(r.ok, r.ok ? "The set is locked." : r.message)) },
+                { text: "Lock", onPress: () => void log({ type: "TribulationSetLocked" }).then((r) => result(r.ok, r.ok ? "The set is locked." : r.message)) },
               ])
             }
           />
@@ -114,7 +136,7 @@ export default function Trials() {
       ) : null}
 
       {declarable ? <Declare onResult={result} /> : null}
-      {PREVIOUS[realm] ? <Repent previous={PREVIOUS[realm]!} onResult={result} /> : null}
+      {previous ? <Repent previous={previous} onResult={result} /> : null}
 
       {past.length > 0 ? (
         <Card title="Record">
@@ -132,7 +154,8 @@ export default function Trials() {
 }
 
 function Declare({ onResult }: { onResult: Result }) {
-  const { log } = useStore();
+  const { state, log } = useStore();
+  const addQi = tribulationAddPrice(state);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [criteria, setCriteria] = useState("");
@@ -150,6 +173,7 @@ function Declare({ onResult }: { onResult: Result }) {
   return (
     <Card title="Declare a tribulation">
       <T muted>A specific, checkable result and a deadline, written before you start. There are no extensions: a missed deadline fails and costs Qi and gold.</T>
+      {addQi > 0 ? <T muted>{`The set is locked: adding to it costs ${addQi} Qi.`}</T> : null}
       <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} />
       <Field label="Criteria: what exactly counts as passing" value={criteria} onChangeText={setCriteria} multiline maxLength={2000} />
       <DateField title="Deadline (at least 24 hours out, at most a year)" value={due} onChange={setDue} minDays={1} />

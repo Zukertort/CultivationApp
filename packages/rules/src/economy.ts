@@ -5,12 +5,15 @@
 import { RULES_V1, type MainPath, type RulesConfig } from "./config.js";
 import type { CultivatorState } from "./engine.js";
 import { weaponQiBonus } from "./gear.js";
-import { realmFactor } from "./factor.js";
+import { classStepMultiplier, realmFactor } from "./factor.js";
 
-/** The current class's gold and Qi bonus (ruling 115); read here to keep economy free of the class module. */
+/** The current class's gold and Qi bonus, times its step multiplier (rulings 115, 204); read here to keep economy free of the class module. */
 function classShare(state: CultivatorState, rules: RulesConfig): { gold: number; qi: number } {
   const id = state.class.id;
-  return id === null ? { gold: 0, qi: 0 } : rules.classes.table[id];
+  if (id === null) return { gold: 0, qi: 0 };
+  const c = rules.classes.table[id];
+  const m = classStepMultiplier(state.main.realm, rules);
+  return { gold: c.gold * m, qi: c.qi * m };
 }
 
 /** A legendary keep's share of the additive gold pool while it keeps the tier (ruling 177). */

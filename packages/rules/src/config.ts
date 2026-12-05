@@ -35,6 +35,12 @@ export interface ClassRules {
     tierBonus: Record<Tier, number>;
     uniqueLegendaryChance: number;
   };
+  /**
+   * The class's multiplier by step (ruling 204), indexed by step - 1: it
+   * multiplies the gold and Qi bonuses, the drop bonus (not the base chance)
+   * and the Unique legendary chance.
+   */
+  stepMultiplier: readonly number[];
   /** How long a soul wearable freezes a demon's growth, and a keep pet wearable holds the companion's tier (ruling 118). */
   wearables: {
     freezeDays: number;
@@ -156,7 +162,7 @@ export interface MainRules {
   questDeadlineAlertHours: readonly number[];
 }
 
-/** Tribulations (rulings 64-71). Step 1 prices; Step 2+ prices come with Step 2. Every number is a simulator value. */
+/** Tribulations (rulings 64-71, 200). Every number is a simulator value. */
 export interface TribulationRules {
   minDeadlineHours: number;
   maxDeadlineDays: number;
@@ -170,13 +176,29 @@ export interface TribulationRules {
   /** Deleting an open tribulation costs a failure's loss plus this share, floored like a failure; a failed one costs `deleteFailedQi` times the realm factor (rulings 93, 170). */
   deleteOpenExtra: number;
   deleteFailedQi: number;
+  /** Step 2+: declaring a tribulation after the set is locked costs this times the realm factor (ruling 200). */
+  addAfterLockQi: number;
   /** A passed tribulation's item roll (ruling 68): its chance, and at most one roll per `cooldownDays`. */
   item: { chance: number; cooldownDays: number };
   /** Push alerts before a deadline, in hours. */
   alertHours: readonly number[];
 }
 
-/** The Step 1 realms built so far (ruling 73). */
+/** Each realm's step: Step 1 holds the first four realms, then one realm per step up to Immortal, Step 7 (rulings 199-205). */
+export const REALM_STEP: Record<Realm, number> = {
+  qi_condensation: 1,
+  foundation_establishment: 1,
+  core_formation: 1,
+  nascent_soul: 1,
+  spirit_realm: 2,
+  void_god: 3,
+  golden_god: 4,
+  true_god: 5,
+  sovereign: 6,
+  immortal: 7,
+};
+
+/** The Step 1 realms (ruling 73). */
 export const STEP_ONE_REALMS = ["qi_condensation", "foundation_establishment", "core_formation", "nascent_soul"] as const;
 export type StepOneRealm = (typeof STEP_ONE_REALMS)[number];
 
@@ -184,26 +206,27 @@ export type StepOneRealm = (typeof STEP_ONE_REALMS)[number];
 export interface RealmRules {
   /**
    * SIM: K, Foundation's completion cost: the Qi a claimed tribulation costs to complete (ruling 169), doubling per
-   * realm with `factor`. Qi Condensation has none; Spirit Realm none until Step 2 designs its tribulations.
+   * realm with `factor`. Qi Condensation has none.
    */
   completionK: number;
   /**
-   * The realm factor: 1, 1, 2, 4, 8 from Qi Condensation to Spirit Realm (ruling 170). Every Qi price, the debt cap,
-   * gear stats and one-time gear prices scale with it; recurring costs don't.
+   * The realm factor: 1, 1, 2, 4, 8 from Qi Condensation to Spirit Realm (ruling 170), doubling per realm up to
+   * Immortal's 256 (ruling 199). Every Qi price, the debt cap, gear stats and one-time gear prices scale with it;
+   * recurring costs don't.
    */
-  factor: Record<PriceRealm, number>;
+  factor: Record<Realm, number>;
   /** Core Formation: the passed shares for mid, late and great circle; the breakthrough comes at 100% (ruling 78). */
   coreShares: readonly [number, number, number];
   /** Core Formation's percentage counts once its set holds this many tribulations. */
   coreMinSet: number;
-  /** Nascent Soul's set is locked within this many days of entering, or locked as it stands (ruling 79). */
+  /** A set realm's set (Nascent Soul through Sovereign) is locked within this many days of entering, or locked as it stands (rulings 79, 199). */
   lockWithinDays: number;
   /** A tribulation failure takes this share of the current threshold, and down to (1 - share) of it (ruling 80). */
   failureShare: number;
   /** Changing Body or Soul after Qi Condensation; changing Main in Foundation; changing the core discipline (rulings 88, 90, 91). */
   prices: { areaChangeQi: number; foundationSwitchQi: number; coreChangeQi: number };
   /** A legendary roll's base chance: every level-up's, and each realm breakthrough's by the realm entered (rulings 94, 111). */
-  legendaryBaseChance: { level: number; breakthrough: Record<"foundation_establishment" | "core_formation" | "nascent_soul" | "spirit_realm", number> };
+  legendaryBaseChance: { level: number; breakthrough: Record<Exclude<Realm, "qi_condensation">, number> };
   /**
    * Repent (rulings 101-106): the penalty for each repent in the same realm
    * (the last applies to every later one), the repent count after which the
@@ -422,7 +445,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.29.0",
+  version: "1.30.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -459,9 +482,10 @@ export const RULES_V1: RulesConfig = Object.freeze({
   },
   roulette: {
     oddsBp: { gold: 5000, qi: 3000, potion: 1800, legendary: 190, scale: 10 },
-    // Rules 1.29.0 (ruling 198): 100 before. Physical practice spinning its own tickets earns at most 1.5 times its
-    // income without spinning, the unit shop prices are set in (ruling 159).
-    goldPrize: 10,
+    // Ruling 198: 100 before rules 1.29.0, 10 in 1.29.0, 7 since 1.30.0 (Step 2's class multipliers raised spin income).
+    // Physical practice spinning its own tickets earns at most 1.5 times its income without spinning, the unit shop
+    // prices are set in (ruling 159).
+    goldPrize: 7,
     qiPrize: 50,
   },
   scales: { goldBonusEach: 0.1, qiBonusEach: 0.05, forWings: 9 },
@@ -593,13 +617,25 @@ export const RULES_V1: RulesConfig = Object.freeze({
     lateEditFrom: 0.75,
     deleteOpenExtra: 0.02,
     deleteFailedQi: 40,
+    addAfterLockQi: 20,
     item: { chance: 0.5, cooldownDays: 7 },
     alertHours: [72, 48, 24, 1],
   },
   realms: {
     // Foundation's total stays about 1,050 (3 x 350). Real achievement, not Qi, sets Nascent Soul's pace (ruling 169).
     completionK: 350,
-    factor: { qi_condensation: 1, foundation_establishment: 1, core_formation: 2, nascent_soul: 4, spirit_realm: 8 },
+    factor: {
+      qi_condensation: 1,
+      foundation_establishment: 1,
+      core_formation: 2,
+      nascent_soul: 4,
+      spirit_realm: 8,
+      void_god: 16,
+      golden_god: 32,
+      true_god: 64,
+      sovereign: 128,
+      immortal: 256,
+    },
     coreShares: [0.3, 0.6, 0.9],
     coreMinSet: 5,
     lockWithinDays: 90,
@@ -607,7 +643,17 @@ export const RULES_V1: RulesConfig = Object.freeze({
     prices: { areaChangeQi: 30, foundationSwitchQi: 125, coreChangeQi: 275 },
     legendaryBaseChance: {
       level: 0.02,
-      breakthrough: { foundation_establishment: 0.05, core_formation: 0.1, nascent_soul: 0.2, spirit_realm: 0.3 },
+      breakthrough: {
+        foundation_establishment: 0.05,
+        core_formation: 0.1,
+        nascent_soul: 0.2,
+        spirit_realm: 0.3,
+        void_god: 0.4,
+        golden_god: 0.5,
+        true_god: 0.6,
+        sovereign: 0.7,
+        immortal: 0.8,
+      },
     },
     repent: {
       penalties: [
@@ -687,6 +733,7 @@ export const RULES_V1: RulesConfig = Object.freeze({
       // The Soul group is left out: its wearables' value is the soul color, which income doesn't measure.
       uniqueLegendaryChance: 0.06,
     },
+    stepMultiplier: [1, 2, 3, 4, 5, 6, 7],
     wearables: { freezeDays: 7, keepDays: 30, legendary: { share: 0.1, soulDamageBonus: 0.5, keepGoldBonus: 0.05, haloBonus: 0.15 } },
   },
 } satisfies RulesConfig);

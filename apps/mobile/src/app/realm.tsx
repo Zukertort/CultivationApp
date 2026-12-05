@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, View } from "react-native";
 import type { ClassId } from "@cultivation/schema";
-import { DAY, RULES_V1, completionCost, conqueredTribulations, foundationPasses, realmStatus } from "@cultivation/rules";
+import { DAY, RULES_V1, completionCost, conqueredTribulations, foundationPasses, isSetRealm, realmFactor, realmStatus } from "@cultivation/rules";
 import { useAdmin } from "../lib/admin";
 import { ClassPicker } from "../lib/classes";
 import { CompletionCard } from "../lib/completion";
@@ -15,7 +15,7 @@ const MISSING: Record<string, string> = {
   lock_areas: "All three areas are decided: lock them below to break through.",
   tribulations: "Pass the realm's tribulations.",
   choice: "Make the end-of-Foundation choice: form your core and pick a class.",
-  lock: "Lock Nascent Soul's set (Trials tab).",
+  lock: "Lock the realm's set (Trials tab).",
 };
 
 export default function RealmScreen() {
@@ -63,7 +63,7 @@ export default function RealmScreen() {
             {completionCost(realm) > 0 ? <T muted>{`Completing a ${words(realm)} tribulation costs ${completionCost(realm)} Qi.`}</T> : null}
           </>
         ) : (
-          <T muted>Spirit Realm: progression continues with Step 2.</T>
+          <T muted>{`Immortal never breaks through: each completed tribulation adds to the tally (${status.tally ?? 0} so far).`}</T>
         )}
       </Card>
 
@@ -75,8 +75,8 @@ export default function RealmScreen() {
 
       {realm === "foundation_establishment" && status.level === "great_circle" && foundationPasses(state).length === 3 && !p.coreChosen ? <FormCore onResult={result} /> : null}
 
-      {realm === "nascent_soul" && p.lockedAt === null ? (
-        <Card title="Nascent Soul's set">
+      {isSetRealm(realm) && p.lockedAt === null ? (
+        <Card title={`${words(realm)}'s set`}>
           <T muted>Define the set in the Trials tab, then lock it there by {when(p.enteredAt + RULES_V1.realms.lockWithinDays * DAY)} (or it locks as it stands).</T>
         </Card>
       ) : null}
@@ -111,8 +111,13 @@ function AreasLater({ onResult }: { onResult: (ok: boolean, text: string) => voi
   const areas = state.progress.areas;
   const prices = RULES_V1.realms.prices;
   const realm = state.main.realm;
+  const k = realmFactor(realm);
   const price =
-    path !== "main" ? `${prices.areaChangeQi} Qi` : realm === "foundation_establishment" ? `${prices.foundationSwitchQi} Qi (Foundation keeps its tribulations)` : realm === "spirit_realm" ? "not allowed until Step 2" : `${prices.coreChangeQi} Qi, closes the old discipline's tribulations and returns to early Core Formation`;
+    path !== "main"
+      ? `${prices.areaChangeQi * k} Qi`
+      : realm === "foundation_establishment"
+        ? `${prices.foundationSwitchQi * k} Qi (Foundation keeps its tribulations)`
+        : `${prices.coreChangeQi * k} Qi, closes the old discipline's tribulations and returns to early Core Formation${realm === "core_formation" || realm === "nascent_soul" ? "" : " (the class unlocks there)"}`;
   return (
     <Card title="Areas">
       <T muted>

@@ -181,6 +181,14 @@ describe("realm events", () => {
     expect(parseEvent({ ...base, type: "BreakthroughRolled", step: 3, item: "legendary" }).type).toBe("BreakthroughRolled");
     expect(() => parseEvent({ ...base, type: "BreakthroughRolled", step: 0, item: "none" })).toThrow();
   });
+
+  it("accepts the Step 2+ set lock and the named disciplines (rulings 199, 201)", () => {
+    expect(parseEvent({ ...base, type: "TribulationSetLocked" }).type).toBe("TribulationSetLocked");
+    expect(parseEvent({ ...base, type: "DisciplinesStudied", disciplines: ["Biology"] }).type).toBe("DisciplinesStudied");
+    expect(() => parseEvent({ ...base, type: "DisciplinesStudied", disciplines: [] })).toThrow();
+    expect(parseEvent({ ...base, type: "OwnDisciplineNamed", name: "Computational ecology" }).type).toBe("OwnDisciplineNamed");
+    expect(() => parseEvent({ ...base, type: "OwnDisciplineNamed", name: "" })).toThrow();
+  });
 });
 
 describe("class events", () => {

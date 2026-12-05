@@ -78,7 +78,7 @@ const f2 = (n: number) => n.toFixed(2);
 
 export function runRouletteScenarios(outDir: string): void {
   const physical = run(PHYSICAL, RULES_V1).goldPerYear;
-  const prizes = [...new Set([100, 20, 17, 15, 12, RULES_V1.roulette.goldPrize, 8, 5])].sort((a, b) => b - a);
+  const prizes = [...new Set([100, 20, 15, 12, 10, 9, RULES_V1.roulette.goldPrize, 8, 7, 6, 5])].sort((a, b) => b - a);
   const noSpin = Object.fromEntries(TRAINERS.map((t) => [t.key, run({ ...t, spins: false }, RULES_V1).goldPerYear]));
   const rows: string[][] = [];
   let pick: number | null = null;
