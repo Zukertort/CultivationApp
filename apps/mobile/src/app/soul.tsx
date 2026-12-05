@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { View } from "react-native";
 import * as Crypto from "expo-crypto";
-import { DAY, RULES_V1, demonCounts, type HeartDemon } from "@cultivation/rules";
+import { DAY, RULES_V1, demonCounts, localDay, newDemonPrompt, soulRollsLeft, type CultivatorState, type HeartDemon } from "@cultivation/rules";
+import { useAdvice } from "../lib/advisor";
 import { useStore } from "../lib/store";
-import { Button, C, Card, Field, Meter, Note, Row, SOUL_HEX, Screen, T, cap, relative } from "../lib/ui";
+import { Button, C, Card, Chip, Field, Meter, Note, Row, SOUL_HEX, Screen, T, cap, relative } from "../lib/ui";
 
 const W = RULES_V1.soul.weakening;
 
@@ -34,12 +35,102 @@ export default function Soul() {
 
       <Note text={note?.text ?? null} error={note?.error} />
 
+      {demons.length > 0 ? <Session onResult={(ok, text) => setNote({ text, error: !ok })} /> : null}
+
+      <NewDemonPrompt />
+
       {demons.map(([id, d]) => (
         <DemonCard key={id} demon={d} onTask={(taskId, label) => void logTask(taskId, label)} />
       ))}
 
       <NewDemon nextAllowed={soul.lastDemonCreatedAt === null ? null : soul.lastDemonCreatedAt + RULES_V1.soul.newDemonCooldownDays * DAY} now={now} />
     </Screen>
+  );
+}
+
+/**
+ * A soul session (Roadmap part 5, ruling 183): the default way to log soul
+ * practice. One tap logs a soul quest that hits every ticked demon once
+ * (ruling 14), defeated ones included, so they don't revive; with one demon
+ * ticked it logs that demon's first positive task. Drop rolls stay capped at
+ * 3 a day (ruling 11).
+ */
+function Session({ onResult }: { onResult: (ok: boolean, text: string) => void }) {
+  const { state, now, log } = useStore();
+  // Ticked by default: the set records the demons unticked, so a new demon starts ticked.
+  const [unticked, setUnticked] = useState<Set<string>>(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const demons = Object.entries(state.soul.demons);
+  const ticked = demons.filter(([id]) => !unticked.has(id));
+  const rolls = soulRollsLeft(state.soul, localDay(now, state.tzOffsetMinutes), RULES_V1);
+  const toggle = (id: string) =>
+    setUnticked((u) => {
+      const next = new Set(u);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const logSession = async () => {
+    setBusy(true);
+    try {
+      const r = await sessionEvents(state, ticked.map(([id]) => id), log);
+      onResult(r.ok, r.ok ? `Session logged: −${RULES_V1.soul.positiveDamage}% to ${ticked.map(([, d]) => d.name).join(", ")}.` : r.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Log a session">
+      <T muted>
+        One session (meditation, journaling, therapy, art) hits every ticked demon once. Defeated demons stay ticked: fighting them keeps them from reviving.
+      </T>
+      <Row>
+        {demons.map(([id, d]) => (
+          <Chip key={id} label={`${d.name}${d.defeated ? " (defeated)" : ""}`} on={!unticked.has(id)} onPress={() => toggle(id)} />
+        ))}
+      </Row>
+      <T muted>
+        {rolls > 0
+          ? `Drop rolls left today: ${rolls} of ${RULES_V1.soul.drops.maxRollsPerDay}, one per demon hit.`
+          : `No drop rolls now: ${["white", "violet", "black", "broken"].includes(state.soul.color) ? `a ${state.soul.color} soul rolls nothing for practice` : `the ${RULES_V1.soul.drops.maxRollsPerDay} a day are used`}. The damage still counts.`}
+      </T>
+      <Button label={ticked.length === 0 ? "Tick a demon" : `Log a session (${ticked.length} ${ticked.length === 1 ? "demon" : "demons"})`} disabled={busy || ticked.length === 0} onPress={() => void logSession()} />
+    </Card>
+  );
+}
+
+type Log = ReturnType<typeof useStore>["log"];
+
+/** The events of one session: a quest over two or more demons, else the one demon's first positive task. */
+async function sessionEvents(state: CultivatorState, ids: string[], log: Log): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (ids.length === 1) {
+    const task = state.soul.demons[ids[0]!]?.positiveTasks[0];
+    if (!task) return { ok: false, message: "This demon has no task that fights it." };
+    return log({ type: "SoulTaskLogged", taskId: task.taskId });
+  }
+  const questId = Crypto.randomUUID();
+  const defined = await log({ type: "SoulQuestDefined", questId, name: `Session ${new Date().toLocaleDateString()}`, demonIds: ids });
+  if (!defined.ok) return defined;
+  return log({ type: "SoulQuestCompleted", questId });
+}
+
+/** After every demon is defeated: the advisor's suggestion to name a new one (ruling 184; static text until the LLM). */
+function NewDemonPrompt() {
+  const { state, now } = useStore();
+  const prompt = newDemonPrompt(state.soul, now, RULES_V1);
+  const key = prompt ? `${prompt.demons}:${prompt.nextAllowedAt ?? "now"}:${state.soul.color}` : "none";
+  const advice = useAdvice((a) => (prompt ? a.newDemon({ ...prompt, color: state.soul.color }) : Promise.resolve(null)), key);
+  if (!prompt || !advice) return null;
+  return (
+    <Card title={advice.title}>
+      <T>{advice.text}</T>
+      {advice.examples.map((x) => (
+        <T key={x} muted>{`• ${x}`}</T>
+      ))}
+      <T muted>{prompt.nextAllowedAt === null ? "You can identify one now, below." : `The next one can be identified ${relative(prompt.nextAllowedAt, now)} (one a week).`}</T>
+    </Card>
   );
 }
 

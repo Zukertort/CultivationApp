@@ -514,3 +514,36 @@ export function demonCounts(soul: SoulState): { created: number; defeated: numbe
   const demons = Object.values(soul.demons);
   return { created: demons.length, defeated: demons.filter((d) => d.defeated).length };
 }
+
+// ---- Sessions (Roadmap part 5) ------------------------------------------------------
+
+/**
+ * Soul drop rolls still available on the local day of `at` (ruling 11): what a
+ * session's roll per demon hit is capped at. Zero when the color rolls nothing
+ * for positive practice (White, the weakening colors; ruling 9).
+ */
+export function soulRollsLeft(soul: SoulState, day: number, rules: RulesConfig): number {
+  if (!soulRolls(soul.color, "positive")) return 0;
+  const used = day === soul.rollDay ? soul.rollsToday : 0;
+  return Math.max(0, rules.soul.drops.maxRollsPerDay - used);
+}
+
+export interface NewDemonPrompt {
+  /** Demons right now, all of them defeated. */
+  demons: number;
+  /** When the next demon can be identified (ruling 4); null when it can now. */
+  nextAllowedAt: number | null;
+}
+
+/**
+ * After every demon is defeated, the Soul middle loop is finding a new one
+ * (Roadmap part 5): a prompt when at least one demon exists and all are
+ * defeated. A new demon breaks the Golden condition but not its clock
+ * (ruling 2). Null when some demon is still undefeated or none exists.
+ */
+export function newDemonPrompt(soul: SoulState, now: number, rules: RulesConfig): NewDemonPrompt | null {
+  const demons = Object.values(soul.demons);
+  if (demons.length === 0 || demons.some((d) => !d.defeated)) return null;
+  const next = soul.lastDemonCreatedAt === null ? null : soul.lastDemonCreatedAt + rules.soul.newDemonCooldownDays * DAY;
+  return { demons: demons.length, nextAllowedAt: next !== null && now < next ? next : null };
+}

@@ -22,6 +22,8 @@ import {
   stash,
   wornItem,
   legendaryItems,
+  newDemonPrompt,
+  GROWTH_COLORS,
   effectiveDeadline,
   localDay,
   realmStatus,
@@ -218,6 +220,33 @@ const legendaryRepentRolls: CultivatorOptions["fixRoll"] = (r, s) => {
 /** Foundation tribulations completed by their evidence (rulings 76, 169). */
 const fastTracked = (s: CultivatorState) =>
   Object.entries(s.tribulations.items).filter(([, t]) => t.realm === "foundation_establishment" && t.completedBy === "evidence" && t.evidence > 0);
+
+/**
+ * Soul practice as sessions (Roadmap part 5): a new demon every 2 weeks up to `max`, and three sessions a week, each
+ * a soul quest hitting every demon (a single task while there is one), as the app's "Log a session" does.
+ */
+function soulSessions(max: number): Spec["day"] {
+  return () => {
+    const plan = tribulationPlan({});
+    const demons: string[] = [];
+    return (c, day) => {
+      if (day % 14 === 0 && demons.length < max) {
+        const id = `d${demons.length}`;
+        if (c.now("HeartDemonCreated", c.at(day, 6), { demonId: id, name: DEMON_NAMES[demons.length], positiveTasks: [{ taskId: `${id}+`, name: "Practice" }], negativeTasks: [] })) demons.push(id);
+      }
+      routineDay(c, { income: study, breathe: [] }, day);
+      if ([1, 3, 5].includes(day % 7) && demons.length > 0) {
+        if (demons.length >= 2) {
+          c.now("SoulQuestDefined", c.at(day, 21), { questId: `sq${day}`, name: "Practice session", demonIds: [...demons] });
+          c.now("SoulQuestCompleted", c.at(day, 21), { questId: `sq${day}` });
+        } else c.now("SoulTaskLogged", c.at(day, 21), { taskId: `${demons[0]}+` });
+      }
+      plan(c, day);
+    };
+  };
+}
+
+const soulBasic = (c: Cultivator, ctx: ScenarioContext) => setupBasic(c, { name: "Test cultivator", tzOffsetMinutes: ctx.tzOffsetMinutes, demon: false });
 
 // ---- The catalog ------------------------------------------------------------
 
@@ -419,29 +448,56 @@ export const SCENARIOS: readonly Scenario[] = [
       description: "Six heart demons, a new one every 2 weeks, fought with soul quests three times a week; all six defeated and the soul Red. Golden needs a seventh demon defeated (7 is the minimum).",
       days: 110,
       setup: (c, ctx) => setupBasic(c, { name: "Test cultivator", tzOffsetMinutes: ctx.tzOffsetMinutes, demon: false }),
-      day: () => {
-        const plan = tribulationPlan({});
-        const demons: string[] = [];
-        return (c, day) => {
-          if (day % 14 === 0 && demons.length < 6) {
-            const id = `d${demons.length}`;
-            if (c.now("HeartDemonCreated", c.at(day, 6), { demonId: id, name: DEMON_NAMES[demons.length], positiveTasks: [{ taskId: `${id}+`, name: "Practice" }], negativeTasks: [] })) demons.push(id);
-          }
-          routineDay(c, { income: study, breathe: [] }, day);
-          if ([1, 3, 5].includes(day % 7) && demons.length > 0) {
-            if (demons.length >= 2) {
-              c.now("SoulQuestDefined", c.at(day, 21), { questId: `sq${day}`, name: "Practice session", demonIds: [...demons] });
-              c.now("SoulQuestCompleted", c.at(day, 21), { questId: `sq${day}` });
-            } else c.now("SoulTaskLogged", c.at(day, 21), { taskId: `${demons[0]}+` });
-          }
-          plan(c, day);
-        };
-      },
+      day: soulSessions(6),
       stop: (c) => c.s.soul.color === "red",
     },
     (s) => {
       const demons = Object.values(s.soul.demons);
       return [s.soul.color === "red" || `soul ${s.soul.color}`, demons.length === 6 || `${demons.length} demons`, demons.every((d) => d.defeated) || "a demon is undefeated"];
+    },
+  ),
+  scenario(
+    {
+      id: "soul-golden",
+      title: "Soul at Golden, every demon defeated",
+      description:
+        "Seven demons fought with sessions three times a week, all defeated and the soul Golden: the Soul screen suggests naming a new demon (its next allowed day shown). A new one dips the color until beaten; the Golden clock keeps running (ruling 2).",
+      days: 130,
+      setup: soulBasic,
+      day: soulSessions(7),
+      stop: (c) => c.s.soul.color === "golden",
+    },
+    (s, now) => {
+      const demons = Object.values(s.soul.demons);
+      return [
+        s.soul.color === "golden" || `soul ${s.soul.color}`,
+        demons.length === 7 || `${demons.length} demons`,
+        demons.every((d) => d.defeated) || "a demon is undefeated",
+        newDemonPrompt(s.soul, now, RULES_V1) !== null || "no new-demon prompt",
+      ];
+    },
+  ),
+  scenario(
+    {
+      id: "soul-session-seven",
+      title: "A session with seven demons",
+      description:
+        "Seven demons, the newest still undefeated, at a growth color: a session ticking all seven hits each once but rolls only 3 drops a day (ruling 11); the Soul screen shows the rolls left.",
+      days: 100,
+      setup: soulBasic,
+      day: soulSessions(7),
+      stop: (c) => {
+        const demons = Object.values(c.s.soul.demons);
+        return demons.length === 7 && demons.some((d) => !d.defeated) && GROWTH_COLORS.includes(c.s.soul.color);
+      },
+    },
+    (s) => {
+      const demons = Object.values(s.soul.demons);
+      return [
+        demons.length === 7 || `${demons.length} demons`,
+        demons.some((d) => !d.defeated) || "every demon is defeated",
+        GROWTH_COLORS.includes(s.soul.color) || `soul ${s.soul.color} rolls nothing for practice`,
+      ];
     },
   ),
   scenario(
@@ -561,7 +617,7 @@ export const SCENARIOS: readonly Scenario[] = [
   ),
 ];
 
-const DEMON_NAMES = ["Impatience", "Envy", "Sloth", "Anger", "Doubt", "Vanity"] as const;
+const DEMON_NAMES = ["Impatience", "Envy", "Sloth", "Anger", "Doubt", "Vanity", "Fear"] as const;
 
 export function findScenario(id: string): Scenario | undefined {
   return SCENARIOS.find((s) => s.id === id);
