@@ -422,7 +422,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.28.0",
+  version: "1.29.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -459,7 +459,9 @@ export const RULES_V1: RulesConfig = Object.freeze({
   },
   roulette: {
     oddsBp: { gold: 5000, qi: 3000, potion: 1800, legendary: 190, scale: 10 },
-    goldPrize: 100,
+    // Rules 1.29.0 (ruling 198): 100 before. Physical practice spinning its own tickets earns at most 1.5 times its
+    // income without spinning, the unit shop prices are set in (ruling 159).
+    goldPrize: 10,
     qiPrize: 50,
   },
   scales: { goldBonusEach: 0.1, qiBonusEach: 0.05, forWings: 9 },

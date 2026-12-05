@@ -25,6 +25,7 @@ import { runShopScenarios } from "./shop.js";
 import { runScalingScenarios } from "./scaling.js";
 import { runLegendaryScenarios } from "./legendary.js";
 import { runSoulCadenceScenarios } from "./soulcadence.js";
+import { runRouletteScenarios } from "./roulette.js";
 
 const T0 = Date.UTC(2026, 10, 2, 3); // Monday 00:00 in Buenos Aires
 const TRAINING_HOUR = 19 * 60 * 60 * 1000;
@@ -145,5 +146,7 @@ runScalingScenarios(outDir);
 runLegendaryScenarios(outDir);
 // 9. Soul cadence: sessions as quests and new demons after Golden (Roadmap part 5).
 runSoulCadenceScenarios(outDir);
+// 10. Roulette income against physical practice, across gold prizes (MVP item 6).
+runRouletteScenarios(outDir);
 
 console.log(`\nCSV written to ${outDir}`);
