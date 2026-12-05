@@ -77,9 +77,8 @@ export function DateField({ title = "Due date", value, onChange, minDays = 0 }: 
               value,
               mode: "date",
               minimumDate: dayIn(minDays),
-              onChange: (event, d) => {
-                if (event.type === "set" && d) onChange(d);
-              },
+              // onValueChange fires only when a date is picked; dismissing calls onDismiss, which changes nothing.
+              onValueChange: (_event, d) => onChange(d),
             })
           }
         >
