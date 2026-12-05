@@ -137,7 +137,8 @@ function Gate() {
           tabBarLabelStyle: { fontSize: 12, fontWeight: "700" },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: "Tasks" }} />
+        <Tabs.Screen name="index" options={{ title: "Home" }} />
+        <Tabs.Screen name="tasks" options={{ title: "Tasks" }} />
         <Tabs.Screen name="realm" options={{ title: "Realm" }} />
         <Tabs.Screen name="trials" options={{ title: "Trials" }} />
         <Tabs.Screen name="body" options={{ title: "Body" }} />
