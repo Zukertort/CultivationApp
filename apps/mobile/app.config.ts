@@ -71,6 +71,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     "expo-sharing",
+    // Playback only: no microphone (MVP item 11).
+    ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
     ...(RELEASE ? ["./plugins/with-release-signing.js"] : ["expo-dev-client"]),
   ],
   extra: { variant: VARIANT },

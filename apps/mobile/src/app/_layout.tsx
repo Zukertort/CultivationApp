@@ -8,6 +8,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { OATH_TEXT } from "@cultivation/schema";
 import { GearWatcher } from "../lib/gear";
 import { BreakthroughWatcher } from "../lib/breakthrough";
+import { SoundProvider } from "../lib/sound";
+import { LogSounds } from "../features/sound";
 import { DB_NAME, getMeta, migrate, setMeta } from "../lib/db";
 import { OTHER_TAB_TEXT, databaseErrorText } from "../lib/db-errors";
 import { acquireTabLock } from "../lib/tab-lock";
@@ -52,10 +54,12 @@ function Journeyed({ dbName, overlay }: { dbName: string; overlay?: ReactNode })
   const journey = useMemo<Journey>(() => ({ dbName, isRealLog: dbName === DB_NAME, restart: () => setGeneration((g) => g + 1) }), [dbName]);
   return (
     <JourneyContext.Provider value={journey}>
+      <SoundProvider>
       <StoreProvider key={generation}>
         <Gate />
         {overlay}
       </StoreProvider>
+      </SoundProvider>
     </JourneyContext.Provider>
   );
 }
@@ -147,6 +151,7 @@ function Gate() {
         <Tabs.Screen name="settings" options={{ title: "Settings" }} />
       </Tabs>
       <BreakthroughWatcher />
+      <LogSounds />
       <GearWatcher />
     </NotificationsProvider>
   );

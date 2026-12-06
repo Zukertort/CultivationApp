@@ -5,7 +5,9 @@
  * plays nothing: the first model is the baseline.
  */
 import { useEffect, useRef, useState } from "react";
+import { useSound } from "../../lib/sound";
 import { useStore } from "../../lib/store";
+import { AVATAR_SOUND } from "../sound";
 import { avatarEvents, avatarModel, type AvatarEvent, type AvatarModel } from "./model";
 import { PLACEHOLDER_RENDERER } from "./placeholder";
 import { useAvatarRenderer } from "./renderer";
@@ -27,6 +29,12 @@ export function Avatar({ size = "full" }: { size?: "full" | "compact" }) {
     prev.current = model;
     if (events.length > 0) setQueue((q) => [...q, ...events]);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { play } = useSound();
+  const head = queue[0] ?? null;
+  useEffect(() => {
+    if (head) play(AVATAR_SOUND[head.kind]);
+  }, [head]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const R = renderer.Component;
   return <R model={model} size={size} event={queue[0] ?? null} onEventDone={() => setQueue((q) => q.slice(1))} />;

@@ -7,6 +7,7 @@
  * input.
  */
 import {
+  LEVELS,
   REALMS,
   RULES_V1,
   SOUL_COLORS,
@@ -83,14 +84,16 @@ export function avatarModel(state: CultivatorState, now: number): AvatarModel {
 /**
  * The animations a change from `prev` to `next` plays, most important first:
  * a breakthrough (a later realm) outranks a level-up, then the tier and the
- * soul color. A move down (a repent, a demotion) plays the change too, with
- * its direction in the event.
+ * soul color. Only a rise in realm or level plays; a tier or color change
+ * plays either way, with its direction in the event.
  */
+const rank = (l: string | null) => (l === null ? -1 : (LEVELS as readonly string[]).indexOf(l));
+
 export function avatarEvents(prev: AvatarModel | null, next: AvatarModel): AvatarEvent[] {
   if (!prev) return [];
   const out: AvatarEvent[] = [];
   if (REALMS.indexOf(next.realm) > REALMS.indexOf(prev.realm)) out.push({ kind: "breakthrough", realm: next.realm });
-  else if (next.realm === prev.realm && next.level !== null && next.level !== prev.level) out.push({ kind: "level_up", level: next.level });
+  else if (next.realm === prev.realm && rank(next.level) > rank(prev.level)) out.push({ kind: "level_up", level: next.level! });
   if (next.tier !== prev.tier) out.push({ kind: "tier_change", from: prev.tier, to: next.tier });
   if (next.soulColor !== prev.soulColor) out.push({ kind: "color_change", from: prev.soulColor, to: next.soulColor });
   return out;
