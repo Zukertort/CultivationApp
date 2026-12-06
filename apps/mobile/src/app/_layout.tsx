@@ -11,6 +11,7 @@ import { BreakthroughWatcher } from "../lib/breakthrough";
 import { PathButtons } from "../lib/path-buttons";
 import { SoundProvider } from "../lib/sound";
 import { LogSounds } from "../features/sound";
+import { BreakthroughCinematic } from "../features/avatar";
 import { DB_NAME, getMeta, migrate, setMeta, settle } from "../lib/db";
 import { OTHER_TAB_TEXT, databaseErrorText } from "../lib/db-errors";
 import { acquireTabLock } from "../lib/tab-lock";
@@ -152,6 +153,7 @@ function Gate() {
         <Tabs.Screen name="settings" options={{ title: "Settings" }} />
       </Tabs>
       <PathButtons />
+      <BreakthroughCinematic />
       <BreakthroughWatcher />
       <LogSounds />
       <GearWatcher />
