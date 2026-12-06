@@ -521,6 +521,7 @@ Everything that needs the phone, collected here instead of stopping for it (Dec 
 - [ ] The avatar (ruling 208): on Home, a level-up (admin override) plays the rise and gold pulse, a breakthrough the swell and flash, a companion promotion the jump, a soul color change the aura fade; the animations run smoothly and one after another, and nothing plays on opening the app.
 - [ ] Sound (ruling 209): completing a task, a claim, a spin, a legendary item and a level-up each play their tone at a sensible volume, nothing plays on opening the app, the Settings switch silences everything and stays off after a restart, and sound respects the phone's silent mode.
 - [ ] Floating buttons (ruling 210): the bar shows Home, Tasks, Realm, Store and Settings, readable on the phone; ⚡, 💪 and 😇 at the bottom right open Trials, Body and Soul, the open one outlined in gold; the end of every screen scrolls clear of them; the emojis render on Android.
+- [ ] The soul box (ruling 211): on Home, above the companion, an orb in the soul color with its name; a color change fades it with the aura.
 - [ ] Release: after the keystore exists (apps/mobile/README.md), `pnpm build:android release --install` installs "Cultivation" beside the development build, with no dev badge (MVP item 13).
 
 ## Rulings
@@ -822,3 +823,4 @@ Decisions made while implementing the rules engine. They are settled: future ses
 ### Phone layout (Dec 6, 2026)
 
 210. Trials, Body and Soul leave the tab bar (the designer, Dec 6: eight tabs crowded the phone's bar). The bar keeps Home, Tasks, Realm, Store and Settings; Trials, Body and Soul open from round floating buttons stacked at the bottom right, above the bar, on every screen: ⚡ Trials, 💪 Body, 😇 Soul (emoji placeholders until the art, MVP item 10), the open one outlined in gold. They stay tab routes without a bar button, so links to them (a breakthrough opening Trials) are unchanged; every screen's content has room at its end to scroll clear of the buttons.
+211. The soul gets its own box on Home (the designer, Dec 6): above the companion, the same size, a placeholder orb in the soul color with the color's name, fading to the new color with the avatar's aura on a color change. The art replaces it as the Rive file's Soul artboard (docs/rive-contract.md), one look per soul color.

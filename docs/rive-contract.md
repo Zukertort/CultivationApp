@@ -23,11 +23,13 @@ tool) builds against. Nothing in a screen changes when the art swaps in.
 | File | Artboard | Shows |
 |---|---|---|
 | `avatar.riv` | `Avatar` | The cultivator: class look, pose, aura, halo, armor, weapon, scales or wings, rest and death states |
+| `avatar.riv` | `Soul` | The soul in its color (ruling 211): one look per soul color, shown above the companion |
 | `avatar.riv` | `Companion` | The companion by tier, with its food meter mood |
 
-Both artboards have one state machine, `Main`. Artboard size: 512 × 512,
-transparent background, the figure's feet at the bottom center, so the app can
-lay them side by side.
+Each artboard has one state machine, `Main`. Artboard size: 512 × 512,
+transparent background, the figure's feet at the bottom center (the soul
+centered), so the app can lay them out together: the avatar on the left, the
+soul above the companion on the right.
 
 ## State machine inputs (`Main`)
 
@@ -56,6 +58,13 @@ and new values are only appended.
 | `breakthrough` | trigger | a realm breakthrough (about 1.6 s; the Spirit Realm one turns the avatar into a spirit) |
 | `colorChange` | trigger | the aura changes; fire after setting `soulColor` (about 1.2 s) |
 
+### Soul
+
+| Input | Type | Values |
+|---|---|---|
+| `soulColor` | number | as the Avatar's `soulColor`: 0 Broken, 1 Black and 2 Violet are the damaged souls (cracked, dark, clouded), 3 White to 9 Rainbow the growing ones |
+| `colorChange` | trigger | the soul turns to its new color; fire after setting `soulColor` (about 1.2 s, with the avatar's) |
+
 ### Companion
 
 | Input | Type | Values |
@@ -78,6 +87,6 @@ after the lengths above (`ANIMATION_MS`), so a file that forgets it still works.
 The Rive renderer implements `AvatarRenderer` (`renderer.ts`): it maps the
 `AvatarModel` to the inputs above on every render, fires the trigger for the
 current `AvatarEvent` (`breakthrough`, `level_up` → `levelUp`, `tier_change` →
-`tierUp` or `tierDown`, `color_change` → `colorChange`), and is installed with
+`tierUp` or `tierDown`, `color_change` → `colorChange` on both the Avatar and the Soul), and is installed with
 `AvatarRendererContext` at the app's root. The placeholder stays as the
 fallback while a file is missing or fails to load.

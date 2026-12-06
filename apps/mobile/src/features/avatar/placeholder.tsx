@@ -1,11 +1,12 @@
 /**
- * The placeholder renderer (ruling 189): the avatar and companion drawn in
- * code with plain views, the soul color as the avatar's aura, and the four
- * core animations made with Animated:
+ * The placeholder renderer (ruling 189): the avatar, the soul and the
+ * companion drawn in code with plain views (the soul color as the avatar's
+ * aura and as an orb in the soul box above the companion, ruling 211), and
+ * the four core animations made with Animated:
  * - breakthrough: the avatar swells and a gold flash fills its frame;
  * - level-up: the avatar rises and settles, with a gold border pulse;
  * - tier change: the companion jumps (up) or sags (down);
- * - color change: the aura fades from the old color to the new one.
+ * - color change: the aura and the soul's orb fade from the old color to the new one.
  * Real art replaces this through the renderer interface.
  */
 import { useEffect, useState } from "react";
@@ -58,7 +59,7 @@ function PlaceholderAvatar({ model, event, onEventDone, size }: AvatarRendererPr
   const compact = size === "compact";
   const label = (g: AvatarRendererProps["model"]["armor"]) => (g ? (g.kind === "legendary" ? (g.name ?? "Legendary") : `${words(g.realm)} ${g.kind}`) : null);
   return (
-    <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-end" }}>
+    <View style={{ flexDirection: "row", gap: 12, alignItems: "stretch" }}>
       <Animated.View
         accessibilityLabel="Avatar (placeholder)"
         style={{
@@ -90,13 +91,22 @@ function PlaceholderAvatar({ model, event, onEventDone, size }: AvatarRendererPr
         )}
         {model.dead ? <T style={{ color: C.danger }}>Dead</T> : null}
       </Animated.View>
-      <Animated.View
+      <View style={{ gap: 12 }}>
+        <View
+          accessibilityLabel="Soul (placeholder)"
+          style={{ width: compact ? 72 : 96, minHeight: compact ? 48 : 80, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, padding: 8, gap: 6, alignItems: "center", justifyContent: "center" }}
+        >
+          <Animated.View style={{ width: compact ? 20 : 32, height: compact ? 20 : 32, borderRadius: 16, backgroundColor: aura, borderWidth: 1, borderColor: C.border }} />
+          <T style={{ fontWeight: "700" }}>{cap(model.soulColor)}</T>
+        </View>
+        <Animated.View
         accessibilityLabel="Companion (placeholder)"
         style={{ width: compact ? 72 : 96, minHeight: compact ? 48 : 80, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, padding: 8, justifyContent: "flex-end", transform: [{ translateY: pet }] }}
       >
         <T style={{ fontWeight: "700" }}>{cap(model.tier)}</T>
         <Meter value={model.food} />
       </Animated.View>
+      </View>
     </View>
   );
 }
