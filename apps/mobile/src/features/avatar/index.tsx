@@ -1,0 +1,33 @@
+/**
+ * <Avatar>: the cultivator as the state shows them, through the installed
+ * renderer (ruling 189). It keeps the last model it showed and queues the
+ * animations a change plays (model.ts), one after another. A fresh mount
+ * plays nothing: the first model is the baseline.
+ */
+import { useEffect, useRef, useState } from "react";
+import { useStore } from "../../lib/store";
+import { avatarEvents, avatarModel, type AvatarEvent, type AvatarModel } from "./model";
+import { PLACEHOLDER_RENDERER } from "./placeholder";
+import { useAvatarRenderer } from "./renderer";
+
+export { avatarEvents, avatarIndex, avatarModel, type AvatarEvent, type AvatarModel } from "./model";
+export { AvatarRendererContext, type AvatarRenderer, type AvatarRendererProps } from "./renderer";
+export { ANIMATION_MS, PLACEHOLDER_RENDERER } from "./placeholder";
+
+export function Avatar({ size = "full" }: { size?: "full" | "compact" }) {
+  const { state, now } = useStore();
+  const renderer = useAvatarRenderer(PLACEHOLDER_RENDERER);
+  const model = avatarModel(state, now);
+  const prev = useRef<AvatarModel | null>(null);
+  const [queue, setQueue] = useState<AvatarEvent[]>([]);
+  const key = JSON.stringify(model);
+
+  useEffect(() => {
+    const events = avatarEvents(prev.current, model);
+    prev.current = model;
+    if (events.length > 0) setQueue((q) => [...q, ...events]);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const R = renderer.Component;
+  return <R model={model} size={size} event={queue[0] ?? null} onEventDone={() => setQueue((q) => q.slice(1))} />;
+}
