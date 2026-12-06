@@ -16,7 +16,7 @@ Each path gets its own math because each grows differently: Main compounds, Body
 
 ### Main
 
-- [x] &#91;v1\] Qi Condensation interview: the cultivator's interests for Main, Body and Soul *(The InterviewAnswered event (ruling 75); the screen waits for the app.)*
+- [x] &#91;v1\] Qi Condensation interview: the cultivator's interests for Main, Body and Soul *(The InterviewAnswered event (ruling 75); on Home behind a button, ruling 207.)*
 - [ ] &#91;v1\] Exploration quests for undecided areas; research quests when the cultivator hits a bottleneck
 - [ ] &#91;v1\] Foundation Establishment: starter quests to begin practicing, plus dated tribulations for mid, late and great circle, sized to current abilities *(Main part 3 built the dated tribulations for mid, late and great circle (ruling 76); starter quests wait for the app's suggested quests.)*
 - [x] &#91;v1\] Fast track: a cultivator already in the discipline defines Foundation tribulations and proves they are passed *(Ruling 76: Foundation's Qi thresholds are waived for claims with evidence, logged as fast track.)*
@@ -307,7 +307,7 @@ None open.
 
 The avatar shows the cultivator's whole state at a glance: class look, pose, companion, soul aura, gear and wearables.
 
-- [ ] &#91;v1\] Minimal character screen: name, realm and level, class, skill ranks and pose, companion and food meter, soul color and heart demons, Qi, gold
+- [x] &#91;v1\] Minimal character screen: name, realm and level, class, skill ranks and pose, companion and food meter, soul color and heart demons, Qi, gold *(The Home tab, ruling 207.)*
 - [ ] Avatar look set by class (robes, style); the body shape never changes
 - [ ] Pose from Skill: Standing, Heroic, Warrior, Knight, King
 - [ ] Companion beside the avatar, by fitness tier, with its behavior animations
@@ -338,7 +338,7 @@ Few and meaningful; guilt-trip spam is how Duolingo's notifications became a mem
   - An equipped item within 5% of breaking *(ruling 144: at the reminder time on the day the companion's damage takes the worn armor to 95%; with Swap and Repair actions, ruling 149)*
   - Worn armor a failure would break, with a tribulation due within 72 hours *(rulings 149, 153: damage plus the failure plus the companion's damage until then reaches 100%; with Swap and Repair actions)*
 - [x] &#91;v1\] On a day with nothing urgent, one daily push reminding the cultivator to check the to-do list *(Ruling 128: at a chosen local time, 9:00 by default, muted during rest.)*
-- [ ] &#91;v1\] Everything else (rewards, expiring tasks, tax, chronicle ready) goes to the in-app notification list, read on login *(Waits for the app.)*
+- [x] &#91;v1\] Everything else (rewards, expiring tasks, tax, chronicle ready) goes to the in-app notification list, read on login *(Home's notification list, ruling 207.)*
 - [x] Quiet hours *(Ruling 129: alerts inside them move to just before they start, never dropped.)*
 - [x] During vacation, mute everything except tribulation deadlines (they keep running) and the return date; during closed-door cultivation, mute everything except the return date *(Main part 2: the push plan mutes the current rest and adds a return-date push.)*
 
@@ -354,7 +354,7 @@ The oath sets the tone; pre-commitment and visible logs do the actual work.
 - [x] &#91;v1\] The Qi Condensation interview is the onboarding: interests for Main, Body and Soul (see Main) *(InterviewAnswered.)*
 - [x] &#91;v1\] First companion: a Turtle at 50% food
 - [x] &#91;v1\] The soul starts Broken until the first heart demon and its counter tasks are identified
-- [ ] Integrity log: every override, criteria edit, demon deletion or rename, and self-reported claim on one screen *(Every one of these is in the integrity log since engine pass 5 (ruling 130 added demon deletions and renames), with tribulation closures, faked passes, repents, deaths and archive churn; the screen waits for the app.)*
+- [x] Integrity log: every override, criteria edit, demon deletion or rename, and self-reported claim on one screen *(Every one of these is in the integrity log since engine pass 5 (ruling 130 added demon deletions and renames), with tribulation closures, faked passes, repents, deaths and archive churn; the screen waits for the app.)*
 
 ## Data and architecture requirements
 
@@ -496,7 +496,7 @@ The MVP is the playable game (ruling 185): every realm through Immortal, the min
 - **6.** **Roulette income tuning** — both: the simulator measures it against physical-practice income (ruling 159); the designer approves the change. *(Built on roulette/tuning: ruling 198, a default to review.)*
 - **7.** **Step 2+ realms through Immortal** — code, from the designer's Dec 5 rules: every realm above Nascent Soul works like Spirit Realm, with its own purpose and tribulation texts, the realm factor doubling, Step 2+ tribulation prices, the new-discipline and own-dao events, Immortal's endless tribulations, the class multipliers by step and the breakthrough legendary chances (rulings 199-205). *(Built on realms/step2, rules 1.30.0.)*
 - **8.** **Minimal items in every realm** — code: robes, shop gear and legendary pools for every realm through Immortal by the doubling rules (rulings 171-172); robe colors and legendary names are cosmetic defaults. *(Built on items/every-realm, rules 1.31.0: ruling 206.)*
-- **12.** **All tabs complete** — code: the character screen, the integrity log screen and the in-app notification list (their checklist items), and a pass over every tab, with static placeholders on Home until item 9's avatar.
+- **12.** **All tabs complete** — code: the character screen, the integrity log screen and the in-app notification list (their checklist items), and a pass over every tab, with static placeholders on Home until item 9's avatar. *(Built on tabs/complete: ruling 207.)*
 - **9.** **Visual system with placeholder art** — code: the avatar as layers (class look, pose, aura, halo, gear, wings, companion; Character and world), an `Avatar` component fed by the state, the Home tab showing the animated avatar, companion and soul, and the core animations (breakthrough, level-up, tier change, color change). Placeholder art drawn in code first, behind a renderer interface, so real art swaps in without touching the screens (ruling 189).
 - **10.** **Art style and art** — design: the style, then the sources (avatar, class looks, poses, the five companions, auras, halo, gear per realm, wings, items, cinematics), delivered as Rive files on the contract item 9 defines.
 - **11.** **Sound** — both: a sound system with placeholder sounds (code, a registry of game events to sounds), then the sound sources (design).
@@ -517,6 +517,7 @@ Everything that needs the phone, collected here instead of stopping for it (Dec 
 - [ ] The `close-losses` notification channel is created (it failed inside Expo Go), and the alert delay with battery Optimized and Unrestricted (ruling 17).
 - [ ] Step 2+ (rules 1.30.0): from the "Spirit Realm (fast)" scenario, name a studied discipline, declare and lock a set, add one after the lock (its Qi price shows), then use admin overrides to Void God (name your own discipline, rename it) and Immortal (the tally after a completion); the purpose texts and self-checks read well.
 - [ ] Store in every realm (rules 1.31.0): with admin overrides to Void God and Immortal, the Store lists that realm's robe, shop armor and weapon at the doubled prices, the robe's color (Indigo, Silver), and a legendary drop shows its realm's name.
+- [ ] Home (ruling 207): it opens the app; the notification list's "since your last visit" empties after a visit and refills after a level-up; the integrity log opens and closes; every tab still scrolls past the tab bar.
 - [ ] Release: after the keystore exists (apps/mobile/README.md), `pnpm build:android release --install` installs "Cultivation" beside the development build, with no dev badge (MVP item 13).
 
 ## Rulings
@@ -808,3 +809,7 @@ Decisions made while implementing the rules engine. They are settled: future ses
 ### Gear in every realm (Dec 5, 2026)
 
 206. Gear in every realm through Immortal (default, to review; MVP item 8, rulings 171-172 and 199's "Mine"): every realm from Foundation to Immortal has a robe, shop armor and weapon, and legendary armor and weapon. Stats and one-time prices double per realm; recurring costs (repairs, upkeep) stay flat. Armor Qi per completion: robe 8, shop 12, legendary 20 in Foundation, ×2 each realm; weapons: shop +2% in Foundation to +512% in Immortal, legendary 1.5× the shop weapon; shop prices: armor 84 gold in Foundation to 21,504 in Immortal, weapon 117 to 29,952. Robe colors past Spirit Realm (Void God Indigo, Golden God Gold, True God Crimson, Sovereign Violet, Immortal Silver) and the legendary pool names for Void God through Immortal are cosmetic defaults. The climb (`pnpm sim:ascent`) measured it: a shop weapon costs 12 days of the honest studier's gold income in Foundation, 74 in Spirit Realm, 465 in True God and 866 in Sovereign (the reference: 4, 23, 142 and 265 days); its bonus saves the honest studier 2 days in Foundation, 131 in Spirit Realm and 3,909 in True God, so it pays for itself in every realm where Qi sets the pace, and brings Immortal from never to year 45.3 (New to-dos, "Qi sets the pace"). Not retuned.
+
+### All tabs (Dec 5, 2026)
+
+207. Home and the in-app lists (default, to review; MVP item 12): a Home tab opens the app, before Tasks, with eight tabs in all (Home, Tasks, Realm, Trials, Body, Soul, Store, Settings). Home shows the character screen (name, realm and level, Qi and gold, the avatar and companion, then a card with class, masteries and pose, companion and food meter, soul color and heart demons), then the notification list, then the integrity log behind a button. The notification list derives everything from the state and keeps only the last visit's time (meta `inbox_seen_at`, not an event, since it changes no game number): "since your last visit" shows level-ups, breakthroughs, Immortal tallies, legendary items and integrity entries, at most 10 with "and N earlier"; "coming up" shows tax within 3 days if nothing changes, tasks due within 3 days, claims waiting for completion Qi, golden tickets, held wearables and gear needing care. The integrity log lists every engine flag in plain words, newest first, never penalized (ruling 71); it opens inline on Home rather than as a screen of its own.
