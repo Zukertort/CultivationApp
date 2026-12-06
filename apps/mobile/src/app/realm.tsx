@@ -15,7 +15,7 @@ const MISSING: Record<string, string> = {
   lock_areas: "All three areas are decided: lock them below to break through.",
   tribulations: "Pass the realm's tribulations.",
   choice: "Make the end-of-Foundation choice: form your core and pick a class.",
-  lock: "Lock the realm's set (Trials tab).",
+  lock: "Lock the realm's set (Trials, the ⚡ button).",
 };
 
 export default function RealmScreen() {
@@ -77,7 +77,7 @@ export default function RealmScreen() {
 
       {isSetRealm(realm) && p.lockedAt === null ? (
         <Card title={`${words(realm)}'s set`}>
-          <T muted>Define the set in the Trials tab, then lock it there by {when(p.enteredAt + RULES_V1.realms.lockWithinDays * DAY)} (or it locks as it stands).</T>
+          <T muted>Define the set in Trials (the ⚡ button), then lock it there by {when(p.enteredAt + RULES_V1.realms.lockWithinDays * DAY)} (or it locks as it stands).</T>
         </Card>
       ) : null}
 

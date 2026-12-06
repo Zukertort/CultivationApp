@@ -1,5 +1,5 @@
 /**
- * After any breakthrough, open the Trials tab on the new realm's intro: its
+ * After any breakthrough, open Trials on the new realm's intro: its
  * purpose, good and bad examples, and what to do next (the "realm intro
  * screens" item). The last realm entry seen is kept on the device, so each
  * entry is shown once, even one made while onboarding.
