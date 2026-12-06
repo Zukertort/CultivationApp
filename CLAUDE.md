@@ -11,6 +11,29 @@ rulings without asking again, and add new rulings there.
 
 Where code and a ruling disagree, the ruling wins: fix the code. Where code and the rest of docs/design.md disagree, ask before changing either.
 
+## Working method
+
+- Work through the MVP queue in docs/design.md, one branch per item. When
+  `pnpm test`, `pnpm typecheck`, `pnpm sim` and `check:release` (with the
+  web smoke test) all pass, merge to main and push without waiting: that is
+  standing approval.
+- Stop and ask only for:
+  - the designer's decisions (art style, art and sound sources, balance
+    choices marked as theirs);
+  - a change that would contradict a ruling;
+  - a check that still fails after reasonable attempts;
+  - anything that could lose or alter the real log or the release keystore.
+- Minor gaps: take a sensible default and record it as a ruling marked
+  "(default, to review)".
+- Anything that needs the phone goes to the "Phone test queue" in
+  docs/design.md instead of stopping.
+- One report per session, at the end: what merged, the defaults taken, the
+  phone test queue, and what is blocked on the designer.
+- Modularity: ruling 194 (schema ← rules ← app, sim and scenarios; rules
+  split by domain; app code by feature, features importing each other only
+  through their index; an error boundary per tab screen; no refactoring for
+  its own sake).
+
 ## Non-negotiable architecture rules
 
 1. **Events are the only source of truth.** Never store derived numbers (Qi,
