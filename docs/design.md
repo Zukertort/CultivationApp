@@ -191,16 +191,21 @@ Something must pay out every few minutes, every few weeks and every few years; t
 - [x] Target cadence table: expected time per layer and per realm for a consistent user, used to tune numbers *(From the cadence report; see the table below. Simulator values.)*
 - [ ] Suggested quests from the cultivator's own paths (exploration, research, seek new demons); every other task and quest is created by the cultivator *(Waits for the LLM and the app.)*
 
-**Target cadence** (week each layer is first reached in the cadence report: daily mid study, gym and soul practice 3 times a week, a new demon every 4 weeks up to 7, the honest tribulation plan; simulator values)
+**Target cadence** (regenerated Dec 6, 2026 under rules 1.32.0. Week each layer is first reached in the cadence report: daily mid study, gym and soul practice 3 times a week, a new demon every 4 weeks up to 7, the honest tribulation plan. The realms from Spirit Realm up come from the climb, `pnpm sim:ascent`, which runs further: the honest studier without gear, and in parentheses with a weekly hard project. Simulator values)
 
-| Layer | Week reached |
+| Layer | Reached |
 | --- | --- |
-| Foundation Establishment | 1 |
-| Core Formation | 17 (10 with a weekly hard project) |
-| Nascent Soul | 67 |
-| Spirit Realm | about 117 (27 months in the realm simulator) |
-| Panda, Horse, Tiger, Lion | 0.1, 1.4, 4.4, 12.7 (2 routines a week stops at Tiger, week 11) |
-| Green, Blue, Red, Golden | Green at 3. Hitting one demon per session: Blue at 11 when focused, Red at 83 with daily practice, never Golden. With soul quests (each session hits every demon, ruling 14), 3 a week: Blue 11, Red 23, Golden 28; 2 a week: Golden 31, and Rainbow by the end |
+| Foundation Establishment | week 1 |
+| Core Formation | week 18 (10 with a weekly hard project) |
+| Nascent Soul | week 80 (60 with a weekly hard project) |
+| Spirit Realm | year 3.2, week 167 (year 2.1) |
+| Void God | year 4.4 (3.1) |
+| Golden God | year 5.9 (4.0) |
+| True God | year 7.6 (5.0) |
+| Sovereign | year 9.8 (5.9) |
+| Immortal | year 13.1 (7.5); 8.8 for the honest studier who buys each realm's shop weapon (ruling 212) |
+| Panda, Horse, Tiger, Lion | weeks 0.1, 1.4, 4.4, 12.7 (2 routines a week stops at Tiger, week 10.7) |
+| Green, Blue, Red, Golden | Green at week 3. Hitting one demon per session: Blue at 11 when focused, Red at 83 with daily practice, never Golden. With soul quests (each session hits every demon, ruling 14), 3 a week: Blue 11, Red 23, Golden 28; 2 a week: Blue 14, Red 26, Golden 31 |
 
 ## Economy
 
