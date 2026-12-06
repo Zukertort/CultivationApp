@@ -13,6 +13,7 @@
 import { OATH_TEXT, type ClassId, type GameEvent, CLOSED_DOOR_OATH } from "@cultivation/schema";
 import {
   DAY,
+  REALMS,
   RULES_V1,
   advanceTo,
   armorAtRisk,
@@ -368,6 +369,22 @@ export const SCENARIOS: readonly Scenario[] = [
     (s) => {
       const steps = s.progress.steps.filter((x) => !x.repented && x.kind !== "restart").map((x) => `${x.kind} ${x.realm} ${x.level}`);
       return [inRealm(s, "spirit_realm"), steps.join("|") === FULL_CLIMB.join("|") || `steps: ${steps.join(", ")}`, alive(s)];
+    },
+  ),
+  scenario(
+    {
+      id: "full-ascent",
+      title: "Full climb to Immortal",
+      description:
+        "The eager reference persona (a hard weekly milestone, tribulations as fast as allowed, disciplines named, sets locked) from Qi Condensation through every realm into Immortal: about 2 years of history, every level-up and breakthrough on the way.",
+      days: 3200,
+      day: persona({ income: weeklyMilestones }, { eager: true }),
+      stop: (c) => c.s.main.realm === "immortal",
+    },
+    (s) => {
+      const entered = s.progress.steps.filter((x) => !x.repented && x.kind === "breakthrough").map((x) => x.realm);
+      const missing = REALMS.slice(1).filter((r) => !entered.includes(r));
+      return [inRealm(s, "immortal"), missing.length === 0 || `never entered: ${missing.join(", ")}`, alive(s)];
     },
   ),
   scenario(
