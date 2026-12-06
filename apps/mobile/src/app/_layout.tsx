@@ -8,6 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { OATH_TEXT } from "@cultivation/schema";
 import { GearWatcher } from "../lib/gear";
 import { BreakthroughWatcher } from "../lib/breakthrough";
+import { PathButtons } from "../lib/path-buttons";
 import { SoundProvider } from "../lib/sound";
 import { LogSounds } from "../features/sound";
 import { DB_NAME, getMeta, migrate, setMeta, settle } from "../lib/db";
@@ -144,18 +145,25 @@ function Gate() {
         <Tabs.Screen name="index" options={{ title: "Home" }} />
         <Tabs.Screen name="tasks" options={{ title: "Tasks" }} />
         <Tabs.Screen name="realm" options={{ title: "Realm" }} />
-        <Tabs.Screen name="trials" options={{ title: "Trials" }} />
-        <Tabs.Screen name="body" options={{ title: "Body" }} />
-        <Tabs.Screen name="soul" options={{ title: "Soul" }} />
+        <Tabs.Screen name="trials" options={{ title: "Trials", tabBarButton: NO_TAB_BUTTON, tabBarItemStyle: { display: "none" } }} />
+        <Tabs.Screen name="body" options={{ title: "Body", tabBarButton: NO_TAB_BUTTON, tabBarItemStyle: { display: "none" } }} />
+        <Tabs.Screen name="soul" options={{ title: "Soul", tabBarButton: NO_TAB_BUTTON, tabBarItemStyle: { display: "none" } }} />
         <Tabs.Screen name="store" options={{ title: "Store" }} />
         <Tabs.Screen name="settings" options={{ title: "Settings" }} />
       </Tabs>
+      <PathButtons />
       <BreakthroughWatcher />
       <LogSounds />
       <GearWatcher />
     </NotificationsProvider>
   );
 }
+
+/**
+ * Trials, Body and Soul open from floating buttons (lib/path-buttons.tsx, ruling 210), not the bar. Not `href: null`:
+ * expo-router 58 makes such a route hidden, and a hidden route can't be navigated to.
+ */
+const NO_TAB_BUTTON = () => null;
 
 /** Onboarding: the oath, typed out, creates the cultivator. */
 function Oath() {

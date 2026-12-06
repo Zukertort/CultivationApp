@@ -168,7 +168,8 @@ export const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).pa
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
-  scroll: { padding: 16, gap: 14, maxWidth: 640, width: "100%", alignSelf: "center" },
+  // The bottom padding lets the end of a screen scroll clear of the floating Trials, Body and Soul buttons (path-buttons.tsx).
+  scroll: { padding: 16, paddingBottom: 16 + 196, gap: 14, maxWidth: 640, width: "100%", alignSelf: "center" },
   card: { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10 },
   cardHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   cardTitle: { color: C.gold, fontSize: 13, fontWeight: "700", letterSpacing: 1, textTransform: "uppercase" },

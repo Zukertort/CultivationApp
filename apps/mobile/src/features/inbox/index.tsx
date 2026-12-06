@@ -66,7 +66,7 @@ export function inboxItems(s: CultivatorState, now: number, seenAt: number): Inb
   for (const a of awaitingCompletion(s)) {
     coming.push({ kind: "coming", at: now, text: a.ready ? `"${a.title}" can be completed now (${a.cost} Qi)` : `"${a.title}" waits for ${a.cost} Qi to complete` });
   }
-  if (s.goldenTickets > 0) coming.push({ kind: "coming", at: now, text: `${s.goldenTickets} golden ticket${s.goldenTickets === 1 ? "" : "s"} to spin (Body tab)` });
+  if (s.goldenTickets > 0) coming.push({ kind: "coming", at: now, text: `${s.goldenTickets} golden ticket${s.goldenTickets === 1 ? "" : "s"} to spin (Body, the 💪 button)` });
   const held = heldWearables(s);
   if (held > 0) coming.push({ kind: "coming", at: now, text: `${held} class wearable${held === 1 ? "" : "s"} to wear (Store, Stash)` });
   for (const slot of ["armor", "weapon"] as const) {
