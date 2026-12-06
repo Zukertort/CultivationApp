@@ -104,15 +104,20 @@ export function trainingGoldMultiplier(state: CultivatorState, rules: RulesConfi
   return (1 + rules.tiers[state.companion.tier].goldBonus + classShare(state, rules).gold + potionBonus(state, rules) + keepGoldBonus(state, rules)) * goldItems(state, rules);
 }
 
-/** Qi multiplier for every Qi gain: the pose bonus and the worn weapon join the pool (rulings 35, 143). */
+/** The realm's Qi multiplier (ruling 212): 1 through Nascent Soul, growing from Spirit Realm up. */
+export function realmQiMultiplier(state: CultivatorState, rules: RulesConfig = RULES_V1): number {
+  return rules.realms.qiGain[state.main.realm];
+}
+
+/** Qi multiplier for every Qi gain: the pose bonus and the worn weapon join the pool (rulings 35, 143); the realm multiplies it (ruling 212). */
 export function qiMultiplier(state: CultivatorState, rules: RulesConfig = RULES_V1): number {
-  return (1 + (currentPose(state, rules)?.qiBonus ?? 0) + classShare(state, rules).qi + potionBonus(state, rules) + weaponQiBonus(state, rules)) * qiItems(state, rules);
+  return (1 + (currentPose(state, rules)?.qiBonus ?? 0) + classShare(state, rules).qi + potionBonus(state, rules) + weaponQiBonus(state, rules)) * qiItems(state, rules) * realmQiMultiplier(state, rules);
 }
 
 /** Qi multiplier for Main tasks and quests: the pose plus the fitness tier's core Qi bonus. */
 export function mainQiMultiplier(state: CultivatorState, rules: RulesConfig = RULES_V1): number {
   const pool = 1 + (currentPose(state, rules)?.qiBonus ?? 0) + rules.tiers[state.companion.tier].coreQiBonus + classShare(state, rules).qi + potionBonus(state, rules) + weaponQiBonus(state, rules);
-  return pool * qiItems(state, rules);
+  return pool * qiItems(state, rules) * realmQiMultiplier(state, rules);
 }
 
 /** Add gold; tax debt is repaid first, its unforgivable postponed part first of all. */
