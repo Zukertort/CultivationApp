@@ -84,6 +84,16 @@ export async function getMeta(db: SQLiteDatabase, key: string): Promise<string |
   return row?.value ?? null;
 }
 
+/**
+ * For meta reads and writes fired from effects and handlers without awaiting:
+ * a database closing underneath (a new journey, a dev scenario switch, a fast
+ * refresh) only skips them, instead of an unhandled "Error finalizing
+ * statement". Awaited callers (the dev loader) still see failures.
+ */
+export function settle(p: Promise<unknown>): void {
+  p.catch(() => undefined);
+}
+
 export async function setMeta(db: SQLiteDatabase, key: string, value: string): Promise<void> {
   await db.runAsync("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value]);
 }

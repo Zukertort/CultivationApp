@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import { router } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
 import type { ProgressStep } from "@cultivation/rules";
-import { getMeta, setMeta } from "./db";
+import { getMeta, setMeta, settle } from "./db";
 import { useStore } from "./store";
 
 const SEEN = "realm_entry_seen";
@@ -33,12 +33,12 @@ export function BreakthroughWatcher() {
   useEffect(() => {
     if (key === null) return;
     let cancelled = false;
-    void getMeta(db, SEEN).then((seen) => {
+    settle(getMeta(db, SEEN).then((seen) => {
       if (cancelled || seen === key) return;
-      void setMeta(db, SEEN, key);
+      settle(setMeta(db, SEEN, key));
       // Only announce the realm the cultivator is in now (a repent may have dropped them back).
       router.navigate({ pathname: "/trials", params: { entered: realm } });
-    });
+    }));
     return () => {
       cancelled = true;
     };

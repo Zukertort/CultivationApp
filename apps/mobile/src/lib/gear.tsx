@@ -22,7 +22,7 @@ import {
   type GearItem,
   type GearRealm,
 } from "@cultivation/rules";
-import { getMeta, setMeta } from "./db";
+import { getMeta, setMeta, settle } from "./db";
 import { useStore, type EventInput } from "./store";
 import { Button, C, Note, Row, T, words } from "./ui";
 
@@ -154,16 +154,16 @@ function useOnce(key: string, count: number, show: (from: number) => void) {
   const db = useSQLiteContext();
   useEffect(() => {
     let cancelled = false;
-    void getMeta(db, key).then((seen) => {
+    settle(getMeta(db, key).then((seen) => {
       if (cancelled) return;
       if (seen === null || Number(seen) > count) {
-        void setMeta(db, key, String(count));
+        settle(setMeta(db, key, String(count)));
         return;
       }
       if (Number(seen) === count) return;
-      void setMeta(db, key, String(count));
+      settle(setMeta(db, key, String(count)));
       show(Number(seen));
-    });
+    }));
     return () => {
       cancelled = true;
     };

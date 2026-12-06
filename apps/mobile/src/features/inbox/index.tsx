@@ -84,11 +84,14 @@ export function InboxCard() {
   const [seenAt, setSeenAt] = useState<number | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void getMeta(db, INBOX_SEEN_KEY).then((v) => {
-      if (cancelled) return;
-      setSeenAt(v === null ? 0 : Number(v));
-      void setMeta(db, INBOX_SEEN_KEY, String(now));
-    });
+    // A database closing under these (a new journey, a dev scenario switch) just skips the update.
+    getMeta(db, INBOX_SEEN_KEY)
+      .then((v) => {
+        if (cancelled) return;
+        setSeenAt(v === null ? 0 : Number(v));
+        return setMeta(db, INBOX_SEEN_KEY, String(now));
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
