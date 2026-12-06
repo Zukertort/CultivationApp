@@ -461,7 +461,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.31.0",
+  version: "1.32.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -664,17 +664,19 @@ export const RULES_V1: RulesConfig = Object.freeze({
       sovereign: 128,
       immortal: 256,
     },
+    // From `pnpm sim:qi-pace` (Dec 6, 2026): the smallest ×0.25 step per realm at which the honest studier with the
+    // realm's shop weapon waits under 30 days on average for completion Qi. Immortal's one tribulation a year needs less.
     qiGain: {
       qi_condensation: 1,
       foundation_establishment: 1,
       core_formation: 1,
       nascent_soul: 1,
-      spirit_realm: 1,
-      void_god: 1,
-      golden_god: 1,
-      true_god: 1,
-      sovereign: 1,
-      immortal: 1,
+      spirit_realm: 2.5,
+      void_god: 4,
+      golden_god: 6.75,
+      true_god: 9.75,
+      sovereign: 13,
+      immortal: 7.25,
     },
     coreShares: [0.3, 0.6, 0.9],
     coreMinSet: 5,

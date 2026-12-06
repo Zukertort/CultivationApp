@@ -45,6 +45,7 @@ pnpm test        # Vitest in every package
 pnpm typecheck
 pnpm sim         # run the economy simulator
 pnpm sim:ascent  # the climb through Immortal (about 25 minutes, outside pnpm sim)
+pnpm sim:qi-pace # search the realm Qi multipliers (ruling 212, about 5 minutes)
 pnpm --filter @cultivation/mobile check:release   # architecture check, release bundles, web smoke test
 cd apps/mobile && pnpm exec expo start             # Metro for the phone's development build (--web for the browser)
 ```
