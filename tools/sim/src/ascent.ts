@@ -9,7 +9,10 @@
  * the completion cost. A second run of each persona buys and wears every
  * realm's shop weapon as soon as it can (rulings 143, 206), for the weapon's
  * payback in days saved, and one-time gear prices are shown in days of the
- * persona's own gold income in each realm. Nothing is retuned here.
+ * persona's own gold income in each realm. Nothing is retuned here; the
+ * realm Qi multiplier (ruling 212) comes from `pnpm sim:qi-pace`, and the
+ * check below confirms the honest studier with weapons waits under a month
+ * in every realm from Spirit Realm up.
  *
  * Output: a summary on stdout and CSV in tools/sim/out/.
  */
@@ -118,6 +121,7 @@ export function runAscentScenarios(outDir: string): void {
     "Qi sets the pace",
     "with weapons: entered (year)",
     "with weapons: years there",
+    "with weapons: mean wait (days)",
     "days saved by the weapon",
     "gold/day there",
     "shop weapon (bonus, gold, days of income)",
@@ -127,6 +131,8 @@ export function runAscentScenarios(outDir: string): void {
   const rows: string[][] = [];
   const flags: string[] = [];
   const summaries: string[] = [];
+  const checks: string[] = [];
+  let byAchievement = true;
   for (const p of PERSONAS) {
     const r = simulate(p);
     const w = simulate(p, true);
@@ -147,12 +153,19 @@ export function runAscentScenarios(outDir: string): void {
         x.qiPaced ? "yes" : "",
         f1(wx.enteredYear),
         f1(wx.years),
+        f1(wx.meanQiWaitDays),
         f0(saved),
         f1(x.goldPerDay),
         `+${Math.round(RULES_V1.gear.weapon.shop[g] * 100)}%, ${shopPrice("weapon", g)}, ${d(shopPrice("weapon", g))} d`,
         `${shopPrice("armor", g)}, ${d(shopPrice("armor", g))} d`,
         `${shopPrice("armor", g, RULES_V1, "robe")}, ${d(shopPrice("armor", g, RULES_V1, "robe"))} d`,
       ]);
+      if (r.label === "honest studier" && REALMS.indexOf(x.realm) >= REALMS.indexOf("spirit_realm"))
+      {
+        const under = wx.meanQiWaitDays !== null && wx.meanQiWaitDays < QI_PACED_DAYS;
+        if (!under) byAchievement = false;
+        checks.push(`${x.realm} ${f1(wx.meanQiWaitDays)}${under ? "" : " (a month or more)"}`);
+      }
       if (x.qiPaced) flags.push(`${r.label}: ${x.realm} (claims waited ${f1(x.meanQiWaitDays)} days for Qi)`);
     });
     summaries.push(`${r.label}: ends in ${r.end} after ${r.years.toFixed(1)} years${r.end === "immortal" ? `, Immortal tally ${r.tally}` : ""}; buying weapons, ${w.end} after ${w.years.toFixed(1)} years${w.end === "immortal" ? `, tally ${w.tally}` : ""} (last weapon worn: ${w.weaponWorn ?? "none"})`);
@@ -161,6 +174,7 @@ export function runAscentScenarios(outDir: string): void {
   console.log(header.join("\t"));
   for (const r of rows) console.log(r.join("\t"));
   for (const x of summaries) console.log(x);
+  console.log(`The honest studier with weapons waits under a month for completion Qi from Spirit Realm up (ruling 212)	${byAchievement ? "PASS" : "FAIL"}	${checks.join(", ")}`);
   console.log(flags.length === 0 ? "No realm is paced by Qi." : `Qi, not achievement, sets the pace (ruling 169) in:\n  ${flags.join("\n  ")}`);
   writeFileSync(join(outDir, "ascent.csv"), [header.join(","), ...rows.map((r) => r.map((x) => `"${x}"`).join(","))].join("\n"));
 }

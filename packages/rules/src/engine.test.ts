@@ -11,7 +11,9 @@ import {
   companionAlertAt,
   haloVisible,
   pose,
+  mainQiMultiplier,
   qiMultiplier,
+  realmQiMultiplier,
   repetitionMultiplier,
   rouletteOutcome,
   type CultivatorState,
@@ -196,6 +198,37 @@ describe("determinism and ordering", () => {
     const s = replay([created, defineRoutine("bjj"), log("bjj", T0)]);
     // Panda at 400, alert at 5% = 40 treats -> 360 treats at 200/week.
     expect(companionAlertAt(s)).toBe(T0 + Math.ceil((360 * WEEK) / 200));
+  });
+});
+
+describe("realm Qi multiplier (ruling 212)", () => {
+  const inRealm = (realm: CultivatorState["main"]["realm"]): CultivatorState => {
+    const s = replay([created]);
+    return { ...s, main: { ...s.main, realm } };
+  };
+
+  it("is 1 through Nascent Soul and grows from Spirit Realm up", () => {
+    for (const r of ["qi_condensation", "foundation_establishment", "core_formation", "nascent_soul"] as const) expect(realmQiMultiplier(inRealm(r))).toBe(1);
+    expect(realmQiMultiplier(inRealm("spirit_realm"))).toBe(2.5);
+    expect(realmQiMultiplier(inRealm("sovereign"))).toBe(13);
+    expect(realmQiMultiplier(inRealm("immortal"))).toBe(7.25);
+  });
+
+  it("multiplies every Qi gain, Main's included, on top of the bonus pool", () => {
+    const base = inRealm("nascent_soul");
+    for (const r of ["spirit_realm", "void_god", "golden_god", "true_god", "sovereign", "immortal"] as const) {
+      const s = inRealm(r);
+      expect(qiMultiplier(s) / qiMultiplier(base)).toBeCloseTo(RULES_V1.realms.qiGain[r], 9);
+      expect(mainQiMultiplier(s) / mainQiMultiplier(base)).toBeCloseTo(RULES_V1.realms.qiGain[r], 9);
+    }
+  });
+
+  it("pays a Spirit Realm Lion's petting 2.5 times a Nascent Soul one", () => {
+    const at = (r: CultivatorState["main"]["realm"]) => {
+      const s = inRealm(r);
+      return applyEvent({ ...s, companion: { ...s.companion, tier: "lion", food: 4000 } }, ev("CompanionPetted", T0 + 60 * 60 * 1000, {})).qi;
+    };
+    expect(at("spirit_realm") / at("nascent_soul")).toBeCloseTo(2.5, 9);
   });
 });
 

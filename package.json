@@ -12,7 +12,8 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "sim": "pnpm --filter @cultivation/sim start",
-    "sim:ascent": "pnpm --filter @cultivation/sim ascent"
+    "sim:ascent": "pnpm --filter @cultivation/sim ascent",
+    "sim:qi-pace": "pnpm --filter @cultivation/sim qi-pace"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

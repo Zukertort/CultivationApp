@@ -215,6 +215,12 @@ export interface RealmRules {
    * recurring costs don't.
    */
   factor: Record<Realm, number>;
+  /**
+   * SIM: multiplies every Qi gain in the realm, on top of the bonus pool (ruling 212). 1 through Nascent Soul; from
+   * Spirit Realm up, the smallest value at which the honest studier wearing the realm's shop weapon waits under a
+   * month on average for completion Qi (`pnpm sim:ascent`'s search), so achievement sets the pace (ruling 169).
+   */
+  qiGain: Record<Realm, number>;
   /** Core Formation: the passed shares for mid, late and great circle; the breakthrough comes at 100% (ruling 78). */
   coreShares: readonly [number, number, number];
   /** Core Formation's percentage counts once its set holds this many tribulations. */
@@ -455,7 +461,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.31.0",
+  version: "1.32.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -657,6 +663,20 @@ export const RULES_V1: RulesConfig = Object.freeze({
       true_god: 64,
       sovereign: 128,
       immortal: 256,
+    },
+    // From `pnpm sim:qi-pace` (Dec 6, 2026): the smallest ×0.25 step per realm at which the honest studier with the
+    // realm's shop weapon waits under 30 days on average for completion Qi. Immortal's one tribulation a year needs less.
+    qiGain: {
+      qi_condensation: 1,
+      foundation_establishment: 1,
+      core_formation: 1,
+      nascent_soul: 1,
+      spirit_realm: 2.5,
+      void_god: 4,
+      golden_god: 6.75,
+      true_god: 9.75,
+      sovereign: 13,
+      immortal: 7.25,
     },
     coreShares: [0.3, 0.6, 0.9],
     coreMinSet: 5,
