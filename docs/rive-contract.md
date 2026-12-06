@@ -15,6 +15,7 @@ tool) builds against. Nothing in a screen changes when the art swaps in.
   Architecture, which Nitro requires. Checked Dec 5, 2026; install it with
   `pnpm exec expo install` when item 10 brings the first file, and confirm the
   development build compiles before replacing the placeholder.
+- Every piece to draw and its layer name: `docs/assets-plan.md`.
 - Files live in `assets/rive/` (CC BY-NC 4.0, like the rest of `assets/`) and
   are bundled with the app; nothing is downloaded at run time.
 

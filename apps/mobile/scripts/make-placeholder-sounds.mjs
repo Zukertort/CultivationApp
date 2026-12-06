@@ -1,5 +1,5 @@
 // Writes the placeholder sounds (MVP item 11): short synthesized tones, one per
-// sound id, as 16-bit mono WAV in assets/sounds/. Original and generated, so
+// sound id, as 16-bit mono WAV in the repo's assets/sounds/ (CC BY-NC, with the art). Original and generated, so
 // they carry no license questions; the real sounds replace the files later
 // (same names), with no code change.
 //
@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RATE = 22050;
-const out = join(dirname(fileURLToPath(import.meta.url)), "..", "assets", "sounds");
+const out = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "assets", "sounds");
 mkdirSync(out, { recursive: true });
 
 /** Notes as [frequency Hz, start s, length s]; a soft sine with a quick attack and decay. */

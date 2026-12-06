@@ -33,9 +33,9 @@ Where code and a ruling disagree, the ruling wins: fix the code. Where code and 
 - `packages/rules` — engine, config, tests
 - `packages/scenarios` — persona habits and the dev scenarios, shared by the simulator and the app's dev build
 - `tools/sim` — economy simulator (writes CSV to `tools/sim/out/`, gitignored)
-- `apps/mobile` — Expo app: routes in `src/app`, feature code in `src/features/<feature>`, shared code in `src/lib`, dev-only code (scenario loader, admin) in `src/dev`, development builds only. Two build variants (`app.config.ts`, rulings 187, 190)
+- `apps/mobile` — Expo app: routes in `src/app`, feature code in `src/features/<feature>`, shared code in `src/lib`, dev-only code (scenario loader, admin) in `src/dev`, development builds only. Two build variants (`app.config.ts`, rulings 187, 190). Tab bar: Home, Tasks, Realm, Store, Settings; Trials, Body and Soul open from floating buttons (`src/lib/path-buttons.tsx`, ruling 210). The avatar draws through a renderer interface (`src/features/avatar`, placeholder today, Rive later); sound is `src/lib/sound.tsx` plus the registry in `src/features/sound`
 - `apps/server` — Hono on Cloud Run + Postgres (not started)
-- `assets/` — art and lore, CC BY-NC 4.0 (code is MIT)
+- `assets/` — art, sound and lore, CC BY-NC 4.0 (code is MIT). What goes there and its file names: `docs/assets-plan.md`; the Rive inputs: `docs/rive-contract.md`
 
 ## Commands
 
@@ -46,7 +46,12 @@ pnpm typecheck
 pnpm sim         # run the economy simulator
 pnpm sim:ascent  # the climb through Immortal (about 25 minutes, outside pnpm sim)
 pnpm --filter @cultivation/mobile check:release   # architecture check, release bundles, web smoke test
+cd apps/mobile && pnpm exec expo start             # Metro for the phone's development build (--web for the browser)
 ```
+
+Always `pnpm exec`, never `npx` or `npm` (npx expo start breaks the run). Native
+dependencies go in with `pnpm exec expo install`, and need a new development
+build (`pnpm build:android dev --install`).
 
 ## Conventions
 
@@ -55,3 +60,8 @@ pnpm --filter @cultivation/mobile check:release   # architecture check, release 
 - When adding a rule: add or adjust config, implement it in the engine, add a
   test, and rerun the simulator if it touches the economy.
 - Commit messages: imperative subject line, body explaining why.
+- Hidden tab routes: don't use `href: null` (expo-router 58 makes the route
+  unreachable); give the screen `tabBarButton: () => null` and
+  `tabBarItemStyle: { display: "none" }`.
+- The dev web server's watcher can miss edits made by scripts: restart it with
+  `--clear` before checking a change in the browser.

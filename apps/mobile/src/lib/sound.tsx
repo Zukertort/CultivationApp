@@ -17,17 +17,17 @@ import { useSQLiteContext } from "expo-sqlite";
 import { getMeta, setMeta } from "./db";
 
 export const SOUND_FILES = {
-  tap: require("../../assets/sounds/tap.wav"),
-  complete: require("../../assets/sounds/complete.wav"),
-  reward: require("../../assets/sounds/reward.wav"),
-  loss: require("../../assets/sounds/loss.wav"),
-  level_up: require("../../assets/sounds/level_up.wav"),
-  breakthrough: require("../../assets/sounds/breakthrough.wav"),
-  tier_change: require("../../assets/sounds/tier_change.wav"),
-  color_change: require("../../assets/sounds/color_change.wav"),
-  spin: require("../../assets/sounds/spin.wav"),
-  legendary: require("../../assets/sounds/legendary.wav"),
-  warning: require("../../assets/sounds/warning.wav"),
+  tap: require("../../../../assets/sounds/tap.wav"),
+  complete: require("../../../../assets/sounds/complete.wav"),
+  reward: require("../../../../assets/sounds/reward.wav"),
+  loss: require("../../../../assets/sounds/loss.wav"),
+  level_up: require("../../../../assets/sounds/level_up.wav"),
+  breakthrough: require("../../../../assets/sounds/breakthrough.wav"),
+  tier_change: require("../../../../assets/sounds/tier_change.wav"),
+  color_change: require("../../../../assets/sounds/color_change.wav"),
+  spin: require("../../../../assets/sounds/spin.wav"),
+  legendary: require("../../../../assets/sounds/legendary.wav"),
+  warning: require("../../../../assets/sounds/warning.wav"),
 } as const;
 
 export type SoundId = keyof typeof SOUND_FILES;
