@@ -2,59 +2,17 @@
  * The placeholder renderer (ruling 189): the avatar, the soul and the
  * companion drawn in code with plain views (the soul color as the avatar's
  * aura and as an orb in the soul box above the companion, ruling 211), and
- * the four core animations made with Animated:
- * - breakthrough: the avatar swells and a gold flash fills its frame;
- * - level-up: the avatar rises and settles, with a gold border pulse;
- * - tier change: the companion jumps (up) or sags (down);
- * - color change: the aura and the soul's orb fade from the old color to the new one.
- * Real art replaces this through the renderer interface.
+ * the four core animations (anim.ts). The image renderer (image.tsx) takes
+ * over once art exists, and falls back to these pieces where it is missing.
  */
-import { useEffect, useState } from "react";
-import { Animated, Easing, View } from "react-native";
+import { Animated, View } from "react-native";
 import { RULES_V1 } from "@cultivation/rules";
 import { C, Meter, SOUL_HEX, T, cap, words } from "../../lib/ui";
-import { avatarIndex, type AvatarEvent } from "./model";
+import { useAvatarAnimation } from "./anim";
 import type { AvatarRenderer, AvatarRendererProps } from "./renderer";
 
-/** Animation lengths in milliseconds. */
-export const ANIMATION_MS: Record<AvatarEvent["kind"], number> = { breakthrough: 1600, level_up: 900, tier_change: 700, color_change: 1200 };
-
-const run = (anim: Animated.CompositeAnimation, done: () => void) => {
-  anim.start(({ finished }) => {
-    if (finished) done();
-  });
-  return () => anim.stop();
-};
-
 function PlaceholderAvatar({ model, event, onEventDone, size }: AvatarRendererProps) {
-  const [scale] = useState(() => new Animated.Value(1));
-  const [rise] = useState(() => new Animated.Value(0));
-  const [flash] = useState(() => new Animated.Value(0));
-  const [pet] = useState(() => new Animated.Value(0));
-  const [fade] = useState(() => new Animated.Value(1));
-  // The aura fades from the old color during a color change; otherwise it is the model's.
-  const fromColor = event?.kind === "color_change" ? event.from : model.soulColor;
-
-  useEffect(() => {
-    if (!event) return;
-    const ms = ANIMATION_MS[event.kind];
-    const ease = Easing.inOut(Easing.quad);
-    const t = (v: Animated.Value, to: number, d: number) => Animated.timing(v, { toValue: to, duration: d, easing: ease, useNativeDriver: false });
-    switch (event.kind) {
-      case "breakthrough":
-        return run(Animated.parallel([Animated.sequence([t(scale, 1.12, ms / 2), t(scale, 1, ms / 2)]), Animated.sequence([t(flash, 1, ms / 4), t(flash, 0, (3 * ms) / 4)])]), onEventDone);
-      case "level_up":
-        return run(Animated.parallel([Animated.sequence([t(rise, -12, ms / 2), t(rise, 0, ms / 2)]), Animated.sequence([t(flash, 0.5, ms / 3), t(flash, 0, (2 * ms) / 3)])]), onEventDone);
-      case "tier_change": {
-        const up = avatarIndex.tier(event.to) > avatarIndex.tier(event.from);
-        return run(Animated.sequence([t(pet, up ? -16 : 10, ms / 2), t(pet, 0, ms / 2)]), onEventDone);
-      }
-      case "color_change":
-        fade.setValue(0);
-        return run(t(fade, 1, ms), onEventDone);
-    }
-  }, [event]); // eslint-disable-line react-hooks/exhaustive-deps
-
+  const { scale, rise, flash, pet, fade, fromColor } = useAvatarAnimation(event, onEventDone, model.soulColor);
   const aura = fade.interpolate({ inputRange: [0, 1], outputRange: [SOUL_HEX[fromColor], SOUL_HEX[model.soulColor]] });
   const compact = size === "compact";
   const label = (g: AvatarRendererProps["model"]["armor"]) => (g ? (g.kind === "legendary" ? (g.name ?? "Legendary") : `${words(g.realm)} ${g.kind}`) : null);
