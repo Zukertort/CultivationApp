@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Linking, Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { RULES_V1, type PushKind } from "@cultivation/rules";
-import { getMeta, setMeta } from "../../lib/db";
+import { getMeta, setMeta, settle } from "../../lib/db";
 import { useNotifications } from "../../lib/notifications-context";
 import { useStore } from "../../lib/store";
 import { Button, Card, Field, Note, Row, T, clock, parseClock, relative, when } from "../../lib/ui";
@@ -114,11 +114,11 @@ function BatteryPrompt() {
   const db = useSQLiteContext();
   const [answered, setAnswered] = useState<boolean | null>(null);
   useEffect(() => {
-    void getMeta(db, BATTERY_ASKED).then((v) => setAnswered(v !== null));
+    settle(getMeta(db, BATTERY_ASKED).then((v) => setAnswered(v !== null)));
   }, [db]);
   if (Platform.OS !== "android" || answered !== false) return null;
   const answer = (yes: boolean) => {
-    void setMeta(db, BATTERY_ASKED, yes ? "yes" : "no");
+    settle(setMeta(db, BATTERY_ASKED, yes ? "yes" : "no"));
     setAnswered(true);
     if (yes) void Linking.openSettings();
   };

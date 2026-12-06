@@ -10,7 +10,7 @@ import { GearWatcher } from "../lib/gear";
 import { BreakthroughWatcher } from "../lib/breakthrough";
 import { SoundProvider } from "../lib/sound";
 import { LogSounds } from "../features/sound";
-import { DB_NAME, getMeta, migrate, setMeta } from "../lib/db";
+import { DB_NAME, getMeta, migrate, setMeta, settle } from "../lib/db";
 import { OTHER_TAB_TEXT, databaseErrorText } from "../lib/db-errors";
 import { acquireTabLock } from "../lib/tab-lock";
 import { JourneyContext, type Journey } from "../lib/journey";
@@ -107,7 +107,7 @@ function Gate() {
   const { ready, state } = useStore();
   const [areasDone, setAreasDone] = useState<boolean | null>(null);
   useEffect(() => {
-    void getMeta(db, AREAS_STEP).then((v) => setAreasDone(v !== null));
+    settle(getMeta(db, AREAS_STEP).then((v) => setAreasDone(v !== null)));
   }, [db]);
   if (!ready || areasDone === null) {
     return (
@@ -123,7 +123,7 @@ function Gate() {
     return (
       <AreasStep
         onDone={() => {
-          void setMeta(db, AREAS_STEP, "1");
+          settle(setMeta(db, AREAS_STEP, "1"));
           setAreasDone(true);
         }}
       />

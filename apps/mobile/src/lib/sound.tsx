@@ -4,9 +4,15 @@
  * `useSound().play(id)` for every feature. Which game moment plays which
  * sound is the registry in features/sound; the files are placeholders from
  * scripts/make-placeholder-sounds.mjs, replaced later under the same names.
+ *
+ * expo-audio is a native module: a build made before it was added (or any
+ * build without it) must still start, silently. So it is loaded only when
+ * its native side exists; importing it unguarded throws at startup.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createAudioPlayer, type AudioPlayer } from "expo-audio";
+import { Platform } from "react-native";
+import { requireOptionalNativeModule } from "expo";
+import type { AudioPlayer } from "expo-audio";
 import { useSQLiteContext } from "expo-sqlite";
 import { getMeta, setMeta } from "./db";
 
@@ -28,6 +34,20 @@ export type SoundId = keyof typeof SOUND_FILES;
 
 const MUTED_KEY = "sound_muted";
 
+type ExpoAudio = typeof import("expo-audio");
+
+/** expo-audio, or null when this build has no audio module (the app then stays silent). */
+function loadAudio(): ExpoAudio | null {
+  try {
+    // On web the module registers itself when imported; on a phone it must already be in the build.
+    if (Platform.OS !== "web" && !requireOptionalNativeModule("ExpoAudio")) return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("expo-audio") as ExpoAudio;
+  } catch {
+    return null;
+  }
+}
+
 interface Sound {
   muted: boolean;
   setMuted: (muted: boolean) => void;
@@ -42,13 +62,23 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   const players = useRef<Partial<Record<SoundId, AudioPlayer>>>({});
 
   useEffect(() => {
-    void getMeta(db, MUTED_KEY).then((v) => setMutedState(v === "1"));
+    let cancelled = false;
+    // A database closing under the read (a new journey, a dev scenario switch) leaves the default.
+    getMeta(db, MUTED_KEY)
+      .then((v) => {
+        if (!cancelled) setMutedState(v === "1");
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [db]);
 
   useEffect(() => {
     const made: Partial<Record<SoundId, AudioPlayer>> = {};
+    const audio = loadAudio();
     try {
-      for (const id of Object.keys(SOUND_FILES) as SoundId[]) made[id] = createAudioPlayer(SOUND_FILES[id]);
+      if (audio) for (const id of Object.keys(SOUND_FILES) as SoundId[]) made[id] = audio.createAudioPlayer(SOUND_FILES[id]);
     } catch {
       // No audio on this platform: the app stays silent.
     }
@@ -62,7 +92,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   const setMuted = useCallback(
     (m: boolean) => {
       setMutedState(m);
-      void setMeta(db, MUTED_KEY, m ? "1" : "0");
+      setMeta(db, MUTED_KEY, m ? "1" : "0").catch(() => undefined);
     },
     [db],
   );
