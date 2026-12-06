@@ -1,4 +1,9 @@
-# Rive contract (MVP items 9 and 10)
+# Rive contract (after the MVP)
+
+**Post-MVP plan (ruling 213).** The MVP draws the avatar with stacked images
+(`docs/assets-plan.md`, the image renderer in
+`apps/mobile/src/features/avatar/image.tsx`). This contract is for the Rive
+pass that may follow; it plugs into the same renderer interface.
 
 The app draws the avatar through a renderer interface
 (`apps/mobile/src/features/avatar/renderer.ts`, ruling 189). Today the
