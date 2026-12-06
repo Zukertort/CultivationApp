@@ -215,6 +215,12 @@ export interface RealmRules {
    * recurring costs don't.
    */
   factor: Record<Realm, number>;
+  /**
+   * SIM: multiplies every Qi gain in the realm, on top of the bonus pool (ruling 212). 1 through Nascent Soul; from
+   * Spirit Realm up, the smallest value at which the honest studier wearing the realm's shop weapon waits under a
+   * month on average for completion Qi (`pnpm sim:ascent`'s search), so achievement sets the pace (ruling 169).
+   */
+  qiGain: Record<Realm, number>;
   /** Core Formation: the passed shares for mid, late and great circle; the breakthrough comes at 100% (ruling 78). */
   coreShares: readonly [number, number, number];
   /** Core Formation's percentage counts once its set holds this many tribulations. */
@@ -657,6 +663,18 @@ export const RULES_V1: RulesConfig = Object.freeze({
       true_god: 64,
       sovereign: 128,
       immortal: 256,
+    },
+    qiGain: {
+      qi_condensation: 1,
+      foundation_establishment: 1,
+      core_formation: 1,
+      nascent_soul: 1,
+      spirit_realm: 1,
+      void_god: 1,
+      golden_god: 1,
+      true_god: 1,
+      sovereign: 1,
+      immortal: 1,
     },
     coreShares: [0.3, 0.6, 0.9],
     coreMinSet: 5,

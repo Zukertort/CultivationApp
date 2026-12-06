@@ -7,7 +7,8 @@
     "start": "tsx src/index.ts",
     "replay": "tsx src/replay.ts",
     "ascent": "tsx src/ascent-main.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "qi-pace": "tsx src/qi-pace-main.ts"
   },
   "dependencies": {
     "@cultivation/rules": "workspace:*",
