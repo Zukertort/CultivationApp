@@ -13,6 +13,7 @@ import { View } from "react-native";
 import type { EventOf } from "@cultivation/schema";
 import { RULES_V1, activeHaloTickets, type CultivatorState } from "@cultivation/rules";
 import { LEGENDARY_COLOR } from "../../lib/gear";
+import { Icon } from "../../lib/icons";
 import { useStore } from "../../lib/store";
 import { Button, C, Chip, Note, Row, T, when } from "../../lib/ui";
 
@@ -108,7 +109,10 @@ export function WearablesSection() {
       {held.length === 0 ? <T muted>None held. They drop from passed tribulations, by class (Soul, Body and Hybrid classes).</T> : null}
       {held.map((h) => (
         <View key={h.label} style={{ gap: 4 }}>
-          <T style={h.legendary ? { color: LEGENDARY_COLOR, fontWeight: "700" } : { fontWeight: "700" }}>{`${h.legendary ? "★ " : ""}${h.label} x${h.n}`}</T>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Icon name={`wearable_${h.kind}`} size={22} />
+            <T style={h.legendary ? { color: LEGENDARY_COLOR, fontWeight: "700" } : { fontWeight: "700" }}>{`${h.legendary ? "★ " : ""}${h.label} x${h.n}`}</T>
+          </View>
           <T muted>{`${h.what[0]!.toUpperCase()}${h.what.slice(1)}.`}</T>
           {h.kind === "soul" ? (
             demonFor === h.legendary ? (

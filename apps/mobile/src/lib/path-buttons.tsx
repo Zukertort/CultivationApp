@@ -2,18 +2,19 @@
  * Trials, Body and Soul as floating buttons at the bottom right (ruling 210):
  * eight tabs crowded the phone's tab bar, so these three left it. They are
  * still tab routes (without a button in the bar), so every screen and link that
- * navigates to them is unchanged. The emojis are placeholders until the art
- * (MVP item 10).
+ * navigates to them is unchanged. The icons are nav_trials, nav_body and
+ * nav_soul (ruling 214); the emojis remain as the fallback.
  */
 import { router, usePathname, type Href } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Icon, type IconName } from "./icons";
 import { C } from "./ui";
 
-const PATHS: { href: Href; path: string; label: string; icon: string }[] = [
-  { href: "/trials", path: "/trials", label: "Trials", icon: "⚡" },
-  { href: "/body", path: "/body", label: "Body", icon: "💪" },
-  { href: "/soul", path: "/soul", label: "Soul", icon: "😇" },
+const PATHS: { href: Href; path: string; label: string; icon: IconName; emoji: string }[] = [
+  { href: "/trials", path: "/trials", label: "Trials", icon: "nav_trials", emoji: "⚡" },
+  { href: "/body", path: "/body", label: "Body", icon: "nav_body", emoji: "💪" },
+  { href: "/soul", path: "/soul", label: "Soul", icon: "nav_soul", emoji: "😇" },
 ];
 
 /** The tab bar's height without the inset (React Navigation's default). */
@@ -51,7 +52,7 @@ export function PathButtons() {
               shadowOffset: { width: 0, height: 3 },
             })}
           >
-            <Text style={{ fontSize: 24 }}>{p.icon}</Text>
+            <Icon name={p.icon} size={32} fallback={p.emoji} />
           </Pressable>
         );
       })}

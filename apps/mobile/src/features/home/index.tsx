@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { RULES_V1, masteredCount, pose, realmStatus } from "@cultivation/rules";
-import { Avatar } from "../avatar";
+import { ART_READY, Avatar } from "../avatar";
 import { InboxCard } from "../inbox";
 import { IntegrityLogCard } from "../integrity";
 import { useStore } from "../../lib/store";
@@ -36,7 +36,7 @@ export function HomeScreen() {
       </View>
 
       <Avatar />
-      <T muted>Placeholder art, drawn in code until the real art arrives.</T>
+      {ART_READY ? null : <T muted>Placeholder art, drawn in code until the real art arrives.</T>}
 
       <Card title="Character">
         <T>{`Class: ${state.class.id ? cap(state.class.id) : "chosen when leaving Foundation"}`}</T>

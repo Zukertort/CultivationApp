@@ -11,6 +11,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import type { RoulettePrize } from "@cultivation/schema";
 import { RULES_V1, legendaryCapEndsAt, type CultivatorState } from "@cultivation/rules";
+import { Icon } from "../../lib/icons";
 import { spinRoulette } from "../../lib/roller";
 import { useStore, type LogResult } from "../../lib/store";
 import { Button, C, Card, Note, T, when } from "../../lib/ui";
@@ -83,7 +84,12 @@ export function GoldenTicketsCard() {
   };
 
   return (
-    <Card title="Golden tickets" right={<T style={{ color: C.gold }}>{String(tickets)}</T>}>
+    <Card title="Golden tickets" right={
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Icon name="golden_ticket" size={20} />
+          <T style={{ color: C.gold }}>{String(tickets)}</T>
+        </View>
+      }>
       <T muted>
         {lionFull
           ? "At Lion with a full meter, every completed routine earns a golden ticket."

@@ -1,4 +1,4 @@
-# assets
+# Assets
 
 Art, audio and lore live here, under CC BY-NC 4.0
 (see `LICENSE` in this folder), separate from the MIT-licensed code.

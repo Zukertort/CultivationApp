@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<defs>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="0.55" stop-color="#f2b92f"/><stop offset="1" stop-color="#c98612"/></linearGradient>
+<linearGradient id="qi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9f3ff"/><stop offset="1" stop-color="#2fa8d8"/></linearGradient>
+<linearGradient id="jade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8f0c6"/><stop offset="1" stop-color="#2e9e6a"/></linearGradient>
+<linearGradient id="violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e1c4ff"/><stop offset="1" stop-color="#8a4fd8"/></linearGradient>
+<linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe0c2"/><stop offset="1" stop-color="#e9a979"/></linearGradient>
+<linearGradient id="storm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d97b5"/><stop offset="1" stop-color="#4b5373"/></linearGradient>
+</defs>
+<g stroke="#3a2508" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+
+<path d="M18 20 q46 40 92 0 l4 14 q-50 44-100 0 z" fill="#d6463a"/>
+<path d="M64 52 v8" stroke-width="4"/>
+<circle cx="64" cy="88" r="30" fill="url(#gold)"/>
+<g stroke-width="3">
+<g transform="translate(64 90) scale(1.15)">
+<ellipse cx="0" cy="8" rx="13" ry="11" fill="#7a4a12"/>
+<ellipse cx="-15" cy="-8" rx="5.5" ry="7" fill="#7a4a12"/><ellipse cx="-5" cy="-16" rx="5.5" ry="7" fill="#7a4a12"/>
+<ellipse cx="7" cy="-16" rx="5.5" ry="7" fill="#7a4a12"/><ellipse cx="17" cy="-7" rx="5.5" ry="7" fill="#7a4a12"/></g></g>
+<path d="M44 76 a22 22 0 0 1 12-10" fill="none" stroke="#fff" stroke-width="4" stroke-opacity="0.7"/>
+</g></svg>

@@ -6,10 +6,13 @@
  * on disk (Metro needs a static require per file). A missing image falls back
  * to the code placeholder for that piece, so art can arrive a few files at a
  * time.
+ *
+ * The bust_* files are full-body chibi figures on one shared 512 x 512 canvas
+ * (ruling 214); the names stay as the art pass delivered them.
  */
 import type { ImageSourcePropType } from "react-native";
 import type { ClassId } from "@cultivation/schema";
-import type { GearRealm, SoulColor, Tier } from "@cultivation/rules";
+import type { GearRealm, Tier } from "@cultivation/rules";
 import { ART_FILES } from "./art-manifest";
 
 export const ART_NAMES = [
@@ -47,13 +50,12 @@ export function art(name: ArtName): ImageSourcePropType | null {
   return (ART_FILES as Partial<Record<string, ImageSourcePropType>>)[name] ?? null;
 }
 
-/** The image renderer takes over once a bust exists; until then the code placeholder draws everything. */
+/** The image renderer takes over once a class figure (bust_*) exists; until then the code placeholder draws everything. */
 export const ART_READY = ART_NAMES.some((n) => n.startsWith("bust_") && art(n) !== null);
 
+/** The class figure's image. */
 export const bustOf = (c: ClassId | null): ArtName => (c ? (`bust_${c}` as ArtName) : "bust_none");
 export const companionOf = (t: Tier): ArtName => `companion_${t}` as ArtName;
-/** The three damaged souls have an overlay over the tinted aura and orb (ruling 213). */
-export const damageOf = (c: SoulColor): ArtName | null => (c === "broken" || c === "black" || c === "violet" ? (`damage_${c}` as ArtName) : null);
 
 /**
  * Each realm's tint for its robe, armor and weapons (ruling 213; the robe colors of rulings 139 and 206). Cosmetic
