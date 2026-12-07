@@ -1,5 +1,11 @@
-// Writes src/features/avatar/art-manifest.ts: one static require per image in
-// the repository's assets/images/ whose name is in ART_NAMES (ruling 213).
+// Writes the two image manifests, one static require per file whose name is
+// known (rulings 213 and 214):
+//
+// - src/features/avatar/art-manifest.ts from assets/images/*.png, the names
+//   in ART_NAMES (src/features/avatar/art.ts);
+// - src/lib/icons-manifest.ts from assets/images/icons/*.png, the names in
+//   ICON_NAMES (src/lib/icons.tsx).
+//
 // Metro bundles only what is required by a literal path, so after adding,
 // renaming or removing art, run:
 //
@@ -12,26 +18,49 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..");
-const dir = join(app, "..", "..", "assets", "images");
-const artTs = readFileSync(join(app, "src", "features", "avatar", "art.ts"), "utf8");
-const names = new Set([...artTs.slice(artTs.indexOf("ART_NAMES"), artTs.indexOf("] as const")).matchAll(/"([a-z_]+)"/g)].map((m) => m[1]));
+const images = join(app, "..", "..", "assets", "images");
 
-const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".png")) : [];
-const known = files.filter((f) => names.has(f.slice(0, -4))).sort();
-const unknown = files.filter((f) => !names.has(f.slice(0, -4)));
+function namesIn(file, marker) {
+  const src = readFileSync(file, "utf8");
+  return new Set([...src.slice(src.indexOf(marker), src.indexOf("] as const", src.indexOf(marker))).matchAll(/"([a-z_]+)"/g)].map((m) => m[1]));
+}
 
-const lines = [
-  "// Written by apps/mobile/scripts/make-art-manifest.mjs from assets/images/: do not edit by hand.",
-  ...(known.length ? ["/* eslint-disable @typescript-eslint/no-require-imports */"] : []),
-  'import type { ImageSourcePropType } from "react-native";',
-  "",
-  "export const ART_FILES: Record<string, ImageSourcePropType> = {",
-  ...known.map((f) => `  ${f.slice(0, -4)}: require("../../../../../assets/images/${f}"),`),
-  "};",
-  "",
-];
-writeFileSync(join(app, "src", "features", "avatar", "art-manifest.ts"), lines.join("\n"));
-console.log(`art manifest: ${known.length} of ${names.size} images${known.length ? `: ${known.join(", ")}` : ""}`);
-if (unknown.length) console.log(`not in ART_NAMES, left out: ${unknown.join(", ")}`);
-const missing = [...names].filter((n) => !known.includes(`${n}.png`));
-if (missing.length && known.length) console.log(`still missing (drawn in code): ${missing.join(", ")}`);
+function write({ label, dir, namesFile, marker, out, exportName, requirePrefix }) {
+  const names = namesIn(namesFile, marker);
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".png")) : [];
+  const known = files.filter((f) => names.has(f.slice(0, -4))).sort();
+  const unknown = files.filter((f) => !names.has(f.slice(0, -4)));
+  const lines = [
+    `// Written by apps/mobile/scripts/make-art-manifest.mjs from ${requirePrefix.replace(/^(\.\.\/)+/, "")}: do not edit by hand.`,
+    'import type { ImageSourcePropType } from "react-native";',
+    "",
+    `export const ${exportName}: Record<string, ImageSourcePropType> = {`,
+    ...known.map((f) => `  ${f.slice(0, -4)}: require("${requirePrefix}${f}"),`),
+    "};",
+    "",
+  ];
+  writeFileSync(out, lines.join("\n"));
+  console.log(`${label}: ${known.length} of ${names.size}`);
+  if (unknown.length) console.log(`  not in ${marker}, left out: ${unknown.join(", ")}`);
+  const missing = [...names].filter((n) => !known.includes(`${n}.png`));
+  if (missing.length) console.log(`  still missing (drawn in code): ${missing.join(", ")}`);
+}
+
+write({
+  label: "avatar images",
+  dir: images,
+  namesFile: join(app, "src", "features", "avatar", "art.ts"),
+  marker: "ART_NAMES",
+  out: join(app, "src", "features", "avatar", "art-manifest.ts"),
+  exportName: "ART_FILES",
+  requirePrefix: "../../../../../assets/images/",
+});
+write({
+  label: "icons",
+  dir: join(images, "icons"),
+  namesFile: join(app, "src", "lib", "icons.tsx"),
+  marker: "ICON_NAMES",
+  out: join(app, "src", "lib", "icons-manifest.ts"),
+  exportName: "ICON_FILES",
+  requirePrefix: "../../../../assets/images/icons/",
+});

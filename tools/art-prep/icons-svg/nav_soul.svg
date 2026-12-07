@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<defs>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="0.55" stop-color="#f2b92f"/><stop offset="1" stop-color="#c98612"/></linearGradient>
+<linearGradient id="qi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9f3ff"/><stop offset="1" stop-color="#2fa8d8"/></linearGradient>
+<linearGradient id="jade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8f0c6"/><stop offset="1" stop-color="#2e9e6a"/></linearGradient>
+<linearGradient id="violet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e1c4ff"/><stop offset="1" stop-color="#8a4fd8"/></linearGradient>
+<linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe0c2"/><stop offset="1" stop-color="#e9a979"/></linearGradient>
+<linearGradient id="storm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d97b5"/><stop offset="1" stop-color="#4b5373"/></linearGradient>
+</defs>
+<g stroke="#3a2508" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+
+<path d="M64 10 C74 32 100 44 100 76 a36 36 0 0 1-72 0 C28 58 40 50 44 34 C52 46 56 50 58 52 C58 36 60 22 64 10 z" fill="url(#violet)"/>
+<path d="M64 60 C70 70 80 76 80 90 a16 16 0 0 1-32 0 C48 80 58 72 64 60 z" fill="#fbf2ff"/>
+<circle cx="64" cy="92" r="5" fill="#3a2508" stroke="none"/>
+</g></svg>

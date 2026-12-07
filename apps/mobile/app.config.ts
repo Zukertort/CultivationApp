@@ -38,7 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: RELEASE ? PACKAGE : `${PACKAGE}.dev`,
     adaptiveIcon: {
-      backgroundColor: "#14121c",
+      backgroundColor: "#10122A",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
@@ -60,6 +60,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
+    // The splash icon on night blue (ruling 214).
+    ["expo-splash-screen", { image: "./assets/splash-icon.png", imageWidth: 200, resizeMode: "contain", backgroundColor: "#10122A" }],
     "expo-sqlite",
     ["expo-notifications", { color: "#c9a227" }],
     "@react-native-community/datetimepicker",

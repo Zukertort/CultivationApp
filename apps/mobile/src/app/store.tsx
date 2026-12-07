@@ -12,6 +12,7 @@ import { CLOSED_DOOR_OATH, type GearSlot } from "@cultivation/schema";
 import { DAY, GEAR_REALMS, RULES_V1, potionPrice, potionStatus, vacationDaysLeft, vacationPrice, repairPrice, sellPrice, shopPrice, stash, wearable, wornItem, type GearItem, type GearRealm } from "@cultivation/rules";
 import { GearWarnings, LEGENDARY_COLOR, durability, gearName, gearStats, isDead } from "../lib/gear";
 import { now as clockNow } from "../lib/clock";
+import { Icon } from "../lib/icons";
 import { useStore, type EventInput } from "../lib/store";
 import { WearablesSection } from "../features/wearables";
 import { Button, C, Card, Chip, Field, Meter, Note, Row, Screen, Segmented, T, when, wholeNumber, words } from "../lib/ui";
@@ -54,7 +55,10 @@ export default function StoreScreen() {
     <Screen>
       <Row gap={16}>
         <T style={{ fontSize: 22, fontWeight: "800" }}>Store</T>
-        <T style={{ color: C.gold }}>Gold {state.gold.toFixed(1)}</T>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Icon name="gold" size={20} />
+          <T style={{ color: C.gold }}>Gold {state.gold.toFixed(1)}</T>
+        </View>
       </Row>
       <GearWarnings />
       {dead ? <T muted>While dead nothing can be bought, sold or repaired, and nothing pays.</T> : null}
@@ -128,7 +132,10 @@ export default function StoreScreen() {
             );
           })()}
           <View style={{ gap: 4 }}>
-            <T style={{ fontWeight: "700" }}>Gain potion</T>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Icon name="potion_gain" size={22} />
+              <T style={{ fontWeight: "700" }}>Gain potion</T>
+            </View>
             <T muted>+10% gold and Qi for 24 hours once drunk (from the Stash). Legendary potions are never sold.</T>
             <Button
               label={`Buy (${gold(potionPrice(state))})`}
@@ -165,9 +172,15 @@ export default function StoreScreen() {
           ))}
           <WearablesSection />
           <T style={{ fontWeight: "700" }}>Potions</T>
-          <T muted>{`Gain potions: ${potions.gainHeld}${gainActive ? ` (one active until ${new Date(potions.gainActiveUntil!).toLocaleTimeString()})` : ""}. +10% gold and Qi for 24 hours.`}</T>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Icon name="potion_gain" size={20} />
+            <T muted style={{ flexShrink: 1 }}>{`Gain potions: ${potions.gainHeld}${gainActive ? ` (one active until ${new Date(potions.gainActiveUntil!).toLocaleTimeString()})` : ""}. +10% gold and Qi for 24 hours.`}</T>
+          </View>
           <Button label="Drink a gain potion" kind="ghost" disabled={potions.gainHeld < 1 || gainActive} onPress={() => void act({ type: "PotionUsed", potion: "gain" }, "The gain potion is active for 24 hours.")} />
-          <T muted>{`Legendary potions: ${potions.legendaryHeld}${potions.legendaryArmed ? " (one armed)" : ""}. Drunk, it adds 5% to the next realm breakthrough's legendary roll; one armed at a time.`}</T>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Icon name="potion_legendary" size={20} />
+            <T muted style={{ flexShrink: 1 }}>{`Legendary potions: ${potions.legendaryHeld}${potions.legendaryArmed ? " (one armed)" : ""}. Drunk, it adds 5% to the next realm breakthrough's legendary roll; one armed at a time.`}</T>
+          </View>
           <Button
             label="Drink a legendary potion"
             kind="ghost"
