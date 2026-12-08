@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import * as Crypto from "expo-crypto";
-import { DAY, RULES_V1, demonCounts, localDay, newDemonPrompt, soulRollsLeft, type CultivatorState, type HeartDemon } from "@cultivation/rules";
+import { DAY, RULES_V1, demonCounts, demonDeletionPreview, localDay, newDemonPrompt, soulRollsLeft, type CultivatorState, type HeartDemon } from "@cultivation/rules";
 import { useAdvice } from "../lib/advisor";
 import { useStore } from "../lib/store";
 import { Button, C, Card, Chip, Field, Meter, Note, Row, SOUL_HEX, Screen, Spot, T, cap, relative, useSpotlight } from "../lib/ui";
@@ -41,7 +41,7 @@ export default function Soul() {
 
       {demons.map(([id, d]) => (
         <Spot key={id} id={id}>
-          <DemonCard demon={d} onTask={(taskId, label) => void logTask(taskId, label)} />
+          <DemonCard id={id} demon={d} onTask={(taskId, label) => void logTask(taskId, label)} />
         </Spot>
       ))}
 
@@ -143,7 +143,8 @@ function hpColor(d: HeartDemon): string {
   return C.gold;
 }
 
-function DemonCard({ demon: d, onTask }: { demon: HeartDemon; onTask: (taskId: string, label: string) => void }) {
+function DemonCard({ id, demon: d, onTask }: { id: string; demon: HeartDemon; onTask: (taskId: string, label: string) => void }) {
+  const [deleting, setDeleting] = useState(false);
   return (
     <Card title={d.name} right={<T>{d.defeated ? "Defeated" : `${d.hp.toFixed(1)}%`}</T>}>
       <Meter value={d.hp / 100} color={hpColor(d)} ticks={[W.violet / 100, W.black / 100, W.broken / 100]} />
@@ -160,7 +161,54 @@ function DemonCard({ demon: d, onTask }: { demon: HeartDemon; onTask: (taskId: s
           ))}
         </Row>
       ) : null}
+      {deleting ? <DeleteDemon id={id} demon={d} onClose={() => setDeleting(false)} /> : <Button label="Delete this demon" kind="ghost" onPress={() => setDeleting(true)} />}
     </Card>
+  );
+}
+
+/**
+ * Deleting a demon, with the warning first (ruling 235): what it would do, from the rule itself (demonDeletionPreview):
+ * at a growth color the soul drops to White and stays there until the next victory (ruling 1); at a weakening color the
+ * others feed until one is at 80% (ruling 7); refused in the first week, while defeated, or for the last demon of a
+ * weakened soul. Logged in the integrity log (ruling 130).
+ */
+function DeleteDemon({ id, demon: d, onClose }: { id: string; demon: HeartDemon; onClose: () => void }) {
+  const { state, now, log } = useStore();
+  const spotlight = useSpotlight();
+  const p = demonDeletionPreview(state.soul, id, now, RULES_V1);
+  if (!p.ok) {
+    return (
+      <View style={{ gap: 6 }}>
+        <Note text={`It can't be deleted now: ${p.message}.`} error />
+        <Button label="Back" kind="ghost" onPress={onClose} />
+      </View>
+    );
+  }
+  const effects = [
+    p.heldAtWhite ? `Your soul drops from ${cap(p.colorBefore)} to White and stays White until you defeat another demon.` : "",
+    p.fed.length ? `Your other demons feed on it: ${p.fed.map((f) => `${f.name} ${f.from.toFixed(0)}% → ${f.to.toFixed(0)}%`).join(", ")}.` : "",
+    p.noDemonLeft ? "No demon would be left: at the day's end your soul turns Broken until you name one." : "",
+    !p.heldAtWhite && p.fed.length === 0 && !p.noDemonLeft ? "At White, nothing changes now." : "",
+    "The deletion is written in the integrity log.",
+  ].filter(Boolean);
+  const del = async () => {
+    const r = await log({ type: "HeartDemonDeleted", demonId: id });
+    if (!r.ok) return spotlight(null, r.message, { error: true });
+    spotlight(null, `"${d.name}" deleted.${p.heldAtWhite ? " The soul is held at White." : ""}`);
+  };
+  return (
+    <View style={{ gap: 6, borderLeftWidth: 2, borderLeftColor: C.danger, paddingLeft: 10 }}>
+      <T style={{ color: C.danger, fontWeight: "700" }}>{`Delete "${d.name}"? Deleting a demon has a cost.`}</T>
+      {effects.map((e) => (
+        <T key={e} muted>
+          {e}
+        </T>
+      ))}
+      <Row>
+        <Button label="Delete it anyway" kind="danger" onPress={() => void del()} />
+        <Button label="Keep fighting it" kind="ghost" onPress={onClose} />
+      </Row>
+    </View>
   );
 }
 
@@ -204,7 +252,10 @@ function NewDemon({ nextAllowed, now }: { nextAllowed: number | null; now: numbe
 
   return (
     <Card title="Identify a heart demon">
-      <T muted>A thought, feeling, mood or behavior you want to change. It starts at 50%. Make sure you want to fight it: deleting a demon has a cost.</T>
+      <T muted>A thought, feeling, mood or behavior you want to change. It starts at 50%.</T>
+      <T style={{ color: C.gold }}>
+        Make sure you want to fight it: deleting a demon has a cost. It can&apos;t be deleted in its first {RULES_V1.soul.deletionLockDays} days; at a growth color deleting one drops your soul to White until your next victory, and at a weakening color your other demons feed on it.
+      </T>
       {locked && nextAllowed !== null ? <T muted>One new demon per week: the next one can be identified {relative(nextAllowed, now)}.</T> : null}
       <Field label="The demon" value={name} onChangeText={setName} maxLength={120} placeholder="Doomscrolling at night" />
       <Field label="Tasks that fight it (comma separated, at least one)" value={positive} onChangeText={setPositive} placeholder="Journal before bed, 10 min meditation" />

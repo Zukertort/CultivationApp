@@ -13,7 +13,7 @@ import type { EventOf, GearSlot, SoulDrop, SoulTask } from "@cultivation/schema"
 import { legendarySlotOutcome } from "./gear.js";
 import { GROWTH_COLORS, WEAKENING_COLORS, type RulesConfig, type SoulColor, type SoulDropBand } from "./config.js";
 import { potionKind } from "./economy.js";
-import { violate } from "./errors.js";
+import { RuleViolation, violate } from "./errors.js";
 import { DAY } from "./time.js";
 
 /** Float tolerance for HP thresholds (passive growth produces fractions). */
@@ -341,6 +341,38 @@ export function onDemonDeleted(soul: SoulState, e: EventOf<"HeartDemonDeleted">,
   }
   // At White nothing happens now; with no demon left, the day's end turns the soul Broken.
   syncGoldenClock(soul, rules);
+}
+
+export type DemonDeletionPreview =
+  | { ok: false; code: string; message: string }
+  | {
+      ok: true;
+      /** The soul color before and right after (a growth color drops to White and is held there, ruling 1). */
+      colorBefore: SoulColor;
+      colorAfter: SoulColor;
+      heldAtWhite: boolean;
+      /** At a weakening color the remaining demons feed on the deletion (ruling 7). */
+      fed: { demonId: string; name: string; from: number; to: number }[];
+      /** No demon left: the day's end turns the soul Broken. */
+      noDemonLeft: boolean;
+    };
+
+/**
+ * What deleting a demon at `at` would do, for the warning before it (rulings 1, 7): the same rule as the event,
+ * applied to a copy, so the warning can't disagree with it.
+ */
+export function demonDeletionPreview(soul: SoulState, demonId: string, at: number, rules: RulesConfig): DemonDeletionPreview {
+  const copy = structuredClone(soul);
+  try {
+    onDemonDeleted(copy, { type: "HeartDemonDeleted", id: "preview", userId: "preview", at, demonId } as EventOf<"HeartDemonDeleted">, rules);
+  } catch (e) {
+    if (e instanceof RuleViolation) return { ok: false, code: e.code, message: e.message };
+    throw e;
+  }
+  const fed = Object.entries(copy.demons)
+    .map(([id, d]) => ({ demonId: id, name: d.name, from: soul.demons[id]!.hp, to: d.hp }))
+    .filter((f) => f.to > f.from);
+  return { ok: true, colorBefore: soul.color, colorAfter: copy.color, heldAtWhite: copy.heldAtWhite && !soul.heldAtWhite, fed, noDemonLeft: Object.keys(copy.demons).length === 0 };
 }
 
 /** A tagged Main task's Soul credit: one positive task's damage to the demon (ruling 116). */
