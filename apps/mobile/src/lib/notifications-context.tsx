@@ -86,6 +86,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/** The same, or null outside the provider: the dev panel is also open during onboarding, before alerts exist. */
+export function useOptionalNotifications(): NotificationsState | null {
+  return useContext(Ctx);
+}
+
 export function useNotifications(): NotificationsState {
   const v = useContext(Ctx);
   if (!v) throw new Error("useNotifications must be used inside NotificationsProvider");

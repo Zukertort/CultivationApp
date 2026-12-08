@@ -59,8 +59,8 @@ function Journeyed({ dbName, overlay }: { dbName: string; overlay?: ReactNode })
     <JourneyContext.Provider value={journey}>
       <SoundProvider>
       <StoreProvider key={generation}>
-        <Gate />
-        {overlay}
+        {/* The dev panel goes inside Gate, so it sees the alerts once the tabs show (the delivery check, ruling 232). */}
+        <Gate overlay={overlay} />
       </StoreProvider>
       </SoundProvider>
     </JourneyContext.Provider>
@@ -109,7 +109,7 @@ export default function RootLayout() {
 
 const AREAS_STEP = "onboarding_areas_done";
 
-function Gate() {
+function Gate({ overlay }: { overlay?: ReactNode }) {
   const db = useSQLiteContext();
   const { ready, state } = useStore();
   const [areasDone, setAreasDone] = useState<boolean | null>(null);
@@ -118,22 +118,40 @@ function Gate() {
   }, [db]);
   if (!ready || areasDone === null) {
     return (
-      <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: "center" }}>
-        <ActivityIndicator color={C.gold} />
-      </View>
+      <>
+        <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: "center" }}>
+          <ActivityIndicator color={C.gold} />
+        </View>
+        {overlay}
+      </>
     );
   }
-  if (!state.created) return <Oath />;
-  if (state.main.interview === null) return <Interview />;
+  if (!state.created)
+    return (
+      <>
+        <Oath />
+        {overlay}
+      </>
+    );
+  if (state.main.interview === null)
+    return (
+      <>
+        <Interview />
+        {overlay}
+      </>
+    );
   // Shown once after the interview; "Continue" or "Decide the rest later" closes it.
   if (!areasDone) {
     return (
-      <AreasStep
-        onDone={() => {
-          settle(setMeta(db, AREAS_STEP, "1"));
-          setAreasDone(true);
-        }}
-      />
+      <>
+        <AreasStep
+          onDone={() => {
+            settle(setMeta(db, AREAS_STEP, "1"));
+            setAreasDone(true);
+          }}
+        />
+        {overlay}
+      </>
     );
   }
   return (
@@ -162,6 +180,7 @@ function Gate() {
       <BreakthroughWatcher />
       <LogSounds />
       <GearWatcher />
+      {overlay}
     </NotificationsProvider>
   );
 }
