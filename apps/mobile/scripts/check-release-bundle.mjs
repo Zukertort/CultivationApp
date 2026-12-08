@@ -23,7 +23,8 @@ const arg = process.argv.indexOf("--platform");
 const platforms = arg > 0 ? [process.argv[arg + 1]] : ["web", "android"];
 
 /** Strings only dev code contains: the scenario database's name, a scenario title, the dev panel's heading, the admin override (ruling 84). */
-const DEV_MARKERS = ["cultivation-scenario.db", "Dead avatar (repent cycler)", "Open the dev panel", "Admin: manual override"];
+// The delivery check is dev-only too (ruling 232).
+const DEV_MARKERS = ["cultivation-scenario.db", "Dead avatar (repent cycler)", "Open the dev panel", "Admin: manual override", "Lock the phone after scheduling a test"];
 /** A string the release app must contain (the oath). */
 const APP_MARKER = "I will not fake my achievements";
 

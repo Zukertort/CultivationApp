@@ -23,6 +23,7 @@ import { useAdvice, useAdvisor } from "../lib/advisor";
 import { CompletionCard } from "../lib/completion";
 import { EvidencePicker } from "../lib/evidence";
 import { DateField, dayIn, daysLeft, endOfLocalDay } from "../lib/fields";
+import { OathPanel } from "../lib/oath";
 import { now as clockNow } from "../lib/clock";
 import { useStore } from "../lib/store";
 import { Button, C, Card, Chip, Field, Note, Row, Screen, Spot, T, useSpotlight, when, words } from "../lib/ui";
@@ -223,21 +224,16 @@ function TribulationCard({ id, t, st, onResult }: { id: string; t: Tribulation; 
     }
   };
   /** Rulings 76 and 169: in Foundation the evidence completes the tribulation at once; elsewhere it is stored with the claim. */
-  const confirmClaim = () => {
+  const claimNote = () => {
     const cost = completionCost(t.realm);
     const n = evidence.length;
-    const body =
-      t.realm === "foundation_establishment" && n > 0
+    return t.realm === "foundation_establishment" && n > 0
         ? `With ${n === 1 ? "this evidence" : `these ${n} pieces of evidence`}, the tribulation completes at once: no Qi is spent. The claim is logged in the integrity log as a fast-track claim.`
         : n > 0
           ? `The evidence is stored with the claim.${cost > 0 ? ` Completing it still costs ${cost} Qi from your balance, when you choose.` : ""}`
           : cost > 0
             ? `Completing it then costs ${cost} Qi from your balance, when you choose.${t.realm === "foundation_establishment" ? " With evidence, a Foundation claim completes at once for free." : ""}`
             : "";
-    Alert.alert("Claim this tribulation?", `${TRIBULATION_OATH}${body ? `\n\n${body}` : ""}`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "I swear it", onPress: () => void claim() },
-    ]);
   };
   const edit = async () => {
     const changes = { ...(title.trim() !== t.title ? { title: title.trim() } : {}), ...(criteria.trim() !== t.criteria ? { criteria: criteria.trim() } : {}) };
@@ -271,11 +267,11 @@ function TribulationCard({ id, t, st, onResult }: { id: string; t: Tribulation; 
       {mode === "claim" ? (
         <View style={{ gap: 8 }}>
           <EvidencePicker value={evidence} onChange={setEvidence} />
-          <T style={{ fontStyle: "italic", color: C.gold }}>{TRIBULATION_OATH}</T>
-          <Row>
-            <Button label="I swear it" onPress={confirmClaim} />
-            <Button label="Back" kind="ghost" onPress={() => setMode("none")} />
-          </Row>
+          {/* The oath as a button (ruling 231): the text and one acknowledging button that claims. */}
+          <OathPanel title="The claim oath" oath={TRIBULATION_OATH} label="I swear it: claim" onSwear={() => void claim()}>
+            {claimNote() ? <T muted>{claimNote()}</T> : null}
+          </OathPanel>
+          <Button label="Back" kind="ghost" onPress={() => setMode("none")} />
         </View>
       ) : mode === "edit" ? (
         <View style={{ gap: 8 }}>

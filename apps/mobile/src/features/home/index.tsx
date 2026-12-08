@@ -4,11 +4,13 @@
  * and heart demons, Qi and gold), the avatar and companion as static
  * placeholders drawn in code until the visual system (MVP item 9) replaces
  * them, the in-app notification list, and the integrity log behind a button.
+ * The Cultivator Guidance box sits above the avatar (ruling 229).
  */
 import { useState } from "react";
 import { View } from "react-native";
 import { RULES_V1, masteredCount, realmStatus } from "@cultivation/rules";
 import { ART_READY, Avatar } from "../avatar";
+import { GuidanceBox } from "../guidance";
 import { InboxCard } from "../inbox";
 import { IntegrityLogCard } from "../integrity";
 import { PoseSummary } from "../skills";
@@ -35,6 +37,8 @@ export function HomeScreen() {
           <T>Gold {state.gold.toFixed(1)}</T>
         </Row>
       </View>
+
+      <GuidanceBox />
 
       <Avatar />
       {ART_READY ? null : <T muted>Placeholder art, drawn in code until the real art arrives.</T>}
