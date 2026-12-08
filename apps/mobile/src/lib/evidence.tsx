@@ -28,10 +28,11 @@ function keepPhoto(asset: ImagePicker.ImagePickerAsset): string {
   return dest.uri;
 }
 
-export function EvidencePicker({ value, onChange }: { value: ClaimEvidence[]; onChange: (v: ClaimEvidence[]) => void }) {
+/** `max` caps the references (a skill rank carries one; a claim up to 10). */
+export function EvidencePicker({ value, onChange, max = MAX_EVIDENCE, intro }: { value: ClaimEvidence[]; onChange: (v: ClaimEvidence[]) => void; max?: number; intro?: string }) {
   const [link, setLink] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const full = value.length >= MAX_EVIDENCE;
+  const full = value.length >= max;
 
   const addLink = () => {
     const ref = link.trim();
@@ -56,9 +57,9 @@ export function EvidencePicker({ value, onChange }: { value: ClaimEvidence[]; on
       const r =
         source === "camera"
           ? await ImagePicker.launchCameraAsync(options)
-          : await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: true, selectionLimit: MAX_EVIDENCE - value.length });
+          : await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: max - value.length > 1, selectionLimit: max - value.length });
       if (r.canceled) return;
-      const added = r.assets.slice(0, MAX_EVIDENCE - value.length).map((a): ClaimEvidence => ({ kind: "photo", ref: keepPhoto(a) }));
+      const added = r.assets.slice(0, max - value.length).map((a): ClaimEvidence => ({ kind: "photo", ref: keepPhoto(a) }));
       onChange([...value, ...added]);
     } catch (e) {
       setError(`Couldn't add the photo: ${e instanceof Error ? e.message : String(e)}`);
@@ -67,7 +68,7 @@ export function EvidencePicker({ value, onChange }: { value: ClaimEvidence[]; on
 
   return (
     <View style={{ gap: 8 }}>
-      <T muted>{`Evidence (optional, up to ${MAX_EVIDENCE}): links and photos. Photos stay on this phone for now; nothing is uploaded.`}</T>
+      <T muted>{intro ?? `Evidence (optional, up to ${max}): links and photos. Photos stay on this phone for now; nothing is uploaded.`}</T>
       {value.map((ev, i) => (
         <Row key={`${ev.ref}-${i}`}>
           {ev.kind === "photo" && !ev.ref.startsWith("web-photo:") ? <Image source={{ uri: ev.ref }} style={{ width: 48, height: 48, borderRadius: 6 }} /> : null}

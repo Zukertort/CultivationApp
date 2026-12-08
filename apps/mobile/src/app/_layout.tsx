@@ -4,6 +4,7 @@ import { ActivityIndicator, Platform, View } from "react-native";
 import { Tabs } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SQLiteProvider, useSQLiteContext } from "expo-sqlite";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { OATH_TEXT } from "@cultivation/schema";
 import { GearWatcher } from "../lib/gear";
@@ -19,7 +20,7 @@ import { JourneyContext, type Journey } from "../lib/journey";
 import { AreasStep, Interview } from "../lib/onboarding";
 import { NotificationsProvider } from "../lib/notifications-context";
 import { StoreProvider, useStore } from "../lib/store";
-import { Button, C, Card, Field, Note, Screen, T } from "../lib/ui";
+import { Button, C, Card, Field, Note, Screen, SpotlightProvider, T } from "../lib/ui";
 
 /**
  * Dev scenarios and time travel (src/dev), in development builds only. In a
@@ -88,6 +89,8 @@ export default function RootLayout() {
   }, []);
   return (
     <SafeAreaProvider>
+      <KeyboardProvider>
+      <SpotlightProvider>
       <StatusBar style="light" />
       {lock === "waiting" ? (
         <View style={{ flex: 1, backgroundColor: C.bg }} />
@@ -98,6 +101,8 @@ export default function RootLayout() {
       ) : (
         <App dbName={DB_NAME} />
       )}
+      </SpotlightProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

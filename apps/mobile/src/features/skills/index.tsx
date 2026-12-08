@@ -1,0 +1,242 @@
+/**
+ * Skills (Body; ruling 219): the cultivator defines a skill with its ranks, the
+ * last of which is what they call mastery (SkillDefined), and records ranks
+ * as they reach them (SkillRankAchieved) with optional evidence, a photo or a
+ * link like the claim form. The same rank can be recorded again with new
+ * evidence; a lower rank is rejected (ranks are never lost). Masteries unlock
+ * poses (never lost) and each grants a halo and a halo ticket.
+ *
+ * Also here: the pose summary (emblem, name, bonus, the next pose's
+ * requirement) shown on Body and in Home's character card (ruling 230), and
+ * the halo with its tickets.
+ */
+import { useState } from "react";
+import { Image, View } from "react-native";
+import * as Crypto from "expo-crypto";
+import type { ClaimEvidence, Evidence } from "@cultivation/schema";
+import { haloVisibleUntil, poseStatus, readyHaloTickets, RULES_V1 } from "@cultivation/rules";
+import { EvidencePicker } from "../../lib/evidence";
+import { useStore } from "../../lib/store";
+import { Button, C, Card, Chip, Field, Note, Row, Spot, T, cap, useSpotlight, when } from "../../lib/ui";
+
+const POSE_MARK = ["I", "II", "III", "IV", "V"];
+const pct = (x: number) => `+${Math.round(x * 100)}% Qi`;
+
+/** The pose emblem (I to V), as on the avatar card. */
+export function PoseEmblem({ index }: { index: number }) {
+  return (
+    <View style={{ minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: 15, borderWidth: 2, borderColor: C.gold, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}>
+      <T style={{ color: C.gold, fontWeight: "800", fontSize: 12 }}>{POSE_MARK[index] ?? "?"}</T>
+    </View>
+  );
+}
+
+/** Emblem, pose name and bonus, and what the next pose needs (ruling 230). */
+export function PoseSummary() {
+  const { state } = useStore();
+  const p = poseStatus(state);
+  return (
+    <Row gap={10}>
+      <PoseEmblem index={p.index} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <T>{`${cap(p.name)} pose${p.qiBonus > 0 ? ` · ${pct(p.qiBonus)} on every gain` : " · no bonus"}`}</T>
+        <T muted>
+          {p.next
+            ? `Next: ${cap(p.next.name)} at ${p.next.minMastered} ${p.next.minMastered === 1 ? "mastery" : "masteries"} (${pct(p.next.qiBonus)}); ${p.next.minMastered - p.mastered} to go`
+            : "The highest pose: poses are never lost."}
+        </T>
+      </View>
+    </Row>
+  );
+}
+
+/** Pose, halo and halo tickets on Body. */
+export function PoseCard() {
+  const { state, now } = useStore();
+  const haloUntil = haloVisibleUntil(state, now);
+  const tickets = readyHaloTickets(state, now);
+  return (
+    <Card title="Pose and halo" right={<T muted>{`${state.masteries.length} mastered`}</T>}>
+      <PoseSummary />
+      <T muted>
+        {haloUntil !== null
+          ? `Halo showing until ${when(haloUntil)} (${RULES_V1.halo.visibleDays} days after the last mastery).`
+          : `No halo: it shows for ${RULES_V1.halo.visibleDays} days after each mastery.`}
+      </T>
+      {tickets.length === 0 ? (
+        <T muted>{`No halo tickets ready. Each mastery grants one, kept ${RULES_V1.halo.ticketDays} days.`}</T>
+      ) : (
+        <>
+          <T>{`Halo tickets ready: ${tickets.length}. The next level-up or breakthrough spends the one expiring first (+${Math.round(RULES_V1.halo.legendaryBonus * 100)}% legendary chance).`}</T>
+          {tickets.map((t, i) => (
+            <T key={`${t.grantedAt}-${i}`} muted>{`Ticket ${i + 1}: expires ${when(t.expiresAt)}${t.bonus !== undefined ? ` (legendary, +${Math.round(t.bonus * 100)}%)` : ""}`}</T>
+          ))}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function EvidenceView({ evidence }: { evidence: Evidence }) {
+  if (evidence.kind === "link") return <T muted>{`Evidence: ${evidence.ref}`}</T>;
+  if (evidence.ref.startsWith("web-photo:")) return <T muted>Evidence: a photo</T>;
+  return (
+    <Row>
+      <T muted>Evidence:</T>
+      <Image source={{ uri: evidence.ref }} style={{ width: 48, height: 48, borderRadius: 6 }} />
+    </Row>
+  );
+}
+
+/** Every skill with its current rank and mastery, and a panel to record a rank. */
+export function SkillsCard() {
+  const { state } = useStore();
+  const skills = Object.entries(state.skills);
+  return (
+    <Card title="Skills">
+      <T muted>Your disciplines and their ranks. The last rank is your mastery: it unlocks poses and grants a halo. Ranks are never lost.</T>
+      {skills.length === 0 ? <T muted>No skills yet. Define one below.</T> : null}
+      {skills.map(([id, sk]) => (
+        <Spot key={id} id={id}>
+          <SkillRow id={id} />
+        </Spot>
+      ))}
+    </Card>
+  );
+}
+
+function SkillRow({ id }: { id: string }) {
+  const { state, log } = useStore();
+  const spotlight = useSpotlight();
+  const sk = state.skills[id]!;
+  const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState<number | null>(null);
+  const [evidence, setEvidence] = useState<ClaimEvidence[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const top = sk.ranks.length - 1;
+  const mastered = sk.rank === top;
+  const current = sk.rank;
+
+  const record = async () => {
+    if (pick === null) return;
+    const ev = evidence[0];
+    const r = await log({
+      type: "SkillRankAchieved",
+      skillId: id,
+      rankIndex: pick,
+      ...(ev && ev.kind !== "file" ? { evidence: { kind: ev.kind, ref: ev.ref } } : {}),
+    });
+    if (!r.ok) return setError(r.message);
+    const rank = sk.ranks[pick]!;
+    setOpen(false);
+    setPick(null);
+    setEvidence([]);
+    setError(null);
+    const newMastery = r.after.masteries.length > r.before.masteries.length;
+    const posed = poseStatus(r.after).name !== poseStatus(r.before).name;
+    spotlight(
+      id,
+      pick === current
+        ? `"${rank}" in ${sk.name}: new evidence recorded.`
+        : newMastery
+          ? `Mastery of ${sk.name}! A halo and a halo ticket are yours${posed ? `, and the ${cap(poseStatus(r.after).name)} pose` : ""}.`
+          : `${sk.name}: rank "${rank}" reached.`,
+    );
+  };
+
+  const sameRank = pick !== null && pick === current;
+  return (
+    <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 8 }}>
+      <Row>
+        <T style={{ fontWeight: "700" }}>{sk.name}</T>
+        {mastered ? <T style={{ color: C.gold, fontWeight: "700" }}>Mastered</T> : null}
+      </Row>
+      <T muted>{`Rank: ${current === null ? "none yet" : `${sk.ranks[current]} (${current + 1} of ${sk.ranks.length})`} · Mastery: ${sk.ranks[top]}`}</T>
+      {sk.evidence ? <EvidenceView evidence={sk.evidence} /> : null}
+      {open ? (
+        <View style={{ gap: 8 }}>
+          <T muted>Which rank? A lower one can&apos;t be recorded; your current one again needs new evidence.</T>
+          <Row>
+            {sk.ranks.map((r, i) => {
+              const lower = current !== null && i < current;
+              return (
+                <Chip
+                  key={`${r}-${i}`}
+                  label={`${i === top ? "★ " : ""}${r}${i === current ? " (now)" : ""}`}
+                  on={pick === i}
+                  onPress={() => (lower ? setError("Ranks are never lost: a lower rank can't be recorded.") : (setPick(i), setError(null)))}
+                />
+              );
+            })}
+          </Row>
+          <EvidencePicker
+            value={evidence}
+            onChange={setEvidence}
+            max={1}
+            intro={sameRank ? "New evidence (required for the same rank): a photo or a link." : "Evidence (optional): a photo of the belt or credential, or a link to a video. Photos stay on this phone."}
+          />
+          <Note text={error} error />
+          <Row>
+            <Button label={pick === null ? "Pick a rank" : `Record "${sk.ranks[pick]}"`} onPress={() => void record()} disabled={pick === null || (sameRank && evidence.length === 0)} />
+            <Button
+              label="Close"
+              kind="ghost"
+              onPress={() => {
+                setOpen(false);
+                setError(null);
+              }}
+            />
+          </Row>
+        </View>
+      ) : (
+        <Button label={mastered ? "Record new evidence" : "Record a rank"} kind="ghost" onPress={() => (setOpen(true), setPick(mastered ? top : null))} />
+      )}
+    </View>
+  );
+}
+
+/** Define a skill: its name and its ranks in order; the last is mastery. Closes on save (ruling 228). */
+export function NewSkillCard() {
+  const { log } = useStore();
+  const spotlight = useSpotlight();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [ranksText, setRanksText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  if (!open) return <Button label="New skill" kind="ghost" onPress={() => setOpen(true)} />;
+
+  const ranks = ranksText
+    .split("\n")
+    .map((r) => r.trim())
+    .filter(Boolean);
+  const tooLong = ranks.find((r) => r.length > 40);
+
+  const define = async () => {
+    if (ranks.length === 0) return setError("List at least one rank.");
+    if (ranks.length > 20) return setError("At most 20 ranks.");
+    if (tooLong) return setError(`"${tooLong.slice(0, 20)}…" is longer than 40 characters.`);
+    const skillId = Crypto.randomUUID();
+    const r = await log({ type: "SkillDefined", skillId, name: name.trim(), ranks });
+    if (!r.ok) return setError(r.message);
+    setOpen(false);
+    setName("");
+    setRanksText("");
+    setError(null);
+    spotlight(skillId, `Skill "${name.trim()}" defined. Mastery is "${ranks[ranks.length - 1]}".`);
+  };
+
+  return (
+    <Card title="New skill">
+      <T muted>You decide what mastery means: e.g. a blue belt in BJJ, or a clean deadlift past bodyweight.</T>
+      <Field label="Skill" value={name} onChangeText={setName} maxLength={80} placeholder="BJJ" />
+      <Field label="Ranks, lowest first, one per line" value={ranksText} onChangeText={setRanksText} multiline placeholder={"White belt\nBlue belt"} />
+      {ranks.length > 0 ? <T>{`${ranks.length} rank${ranks.length === 1 ? "" : "s"} · Mastery: ${ranks[ranks.length - 1]}`}</T> : null}
+      <T muted>The last rank is your mastery. Ranks can&apos;t be changed after saving.</T>
+      <Note text={error} error />
+      <Row>
+        <Button label="Define the skill" onPress={() => void define()} disabled={!name.trim() || ranks.length === 0} />
+        <Button label="Close" kind="ghost" onPress={() => setOpen(false)} />
+      </Row>
+    </Card>
+  );
+}

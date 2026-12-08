@@ -10,7 +10,10 @@ import {
   applyEvent,
   companionAlertAt,
   haloVisible,
+  haloVisibleUntil,
   pose,
+  poseStatus,
+  readyHaloTickets,
   mainQiMultiplier,
   qiMultiplier,
   realmQiMultiplier,
@@ -158,6 +161,29 @@ describe("skills, poses and halo", () => {
     for (const id of ["a", "b", "c"]) evs.push(defineSkill(id));
     for (const id of ["a", "b", "c"]) evs.push(rank(id, 1));
     expect(pose(replay(evs))).toBe("warrior");
+  });
+
+  it("reports the pose ladder, the halo's end and the tickets ready (the Body panel)", () => {
+    const s0 = replay([created, defineSkill("bjj")]);
+    expect(poseStatus(s0)).toMatchObject({ name: "standing", index: 0, qiBonus: 0, mastered: 0, next: { name: "heroic", minMastered: 1 } });
+    expect(haloVisibleUntil(s0, T0)).toBeNull();
+    const s = replay([created, defineSkill("bjj"), rank("bjj", 1)]);
+    expect(poseStatus(s)).toMatchObject({ name: "heroic", index: 1, qiBonus: 0.01, mastered: 1, next: { name: "warrior", minMastered: 3, qiBonus: 0.02 } });
+    expect(haloVisibleUntil(s, T0 + 2 * DAY)).toBe(T0 + DAY + 30 * DAY);
+    expect(haloVisibleUntil(s, T0 + 40 * DAY)).toBeNull();
+    expect(readyHaloTickets(s, T0 + 2 * DAY)).toEqual([{ grantedAt: T0 + DAY, expiresAt: T0 + DAY + 90 * DAY }]);
+    expect(readyHaloTickets(s, T0 + 92 * DAY)).toEqual([]);
+  });
+
+  it("records the same rank again with new evidence, never a lower one", () => {
+    const first = { kind: "link" as const, ref: "https://example.com/blue" };
+    const again = { kind: "photo" as const, ref: "file:///belt.jpg" };
+    const s = replay([created, defineSkill("bjj"), ev("SkillRankAchieved", T0 + DAY, { skillId: "bjj", rankIndex: 1, evidence: first })]);
+    const s2 = applyEvent(s, ev("SkillRankAchieved", T0 + 2 * DAY, { skillId: "bjj", rankIndex: 1, evidence: again }));
+    expect(s2.skills.bjj!.evidence).toEqual(again);
+    // The same mastery recorded again is not a second mastery.
+    expect(s2.masteries).toHaveLength(1);
+    expect(code(() => applyEvent(s2, rank("bjj", 0, T0 + 3 * DAY)))).toBe("rank_never_lost");
   });
 });
 

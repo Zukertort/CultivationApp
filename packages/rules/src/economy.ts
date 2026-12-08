@@ -37,6 +37,31 @@ export function pose(state: CultivatorState, rules: RulesConfig = RULES_V1): str
   return currentPose(state, rules)?.name ?? "standing";
 }
 
+export interface PoseStatus {
+  /** The pose now, its 0-based place in the ladder (the emblem I to V) and its Qi bonus. */
+  name: string;
+  index: number;
+  qiBonus: number;
+  mastered: number;
+  /** The next pose and the masteries it needs; null at the top (King). */
+  next: { name: string; minMastered: number; qiBonus: number } | null;
+}
+
+/** The pose ladder for the character card and the Body tab: the pose, its bonus and the next requirement. */
+export function poseStatus(state: CultivatorState, rules: RulesConfig = RULES_V1): PoseStatus {
+  const mastered = masteredCount(state);
+  const current = currentPose(state, rules);
+  const index = Math.max(0, rules.poses.indexOf(current!));
+  const n = rules.poses[index + 1];
+  return {
+    name: current?.name ?? "standing",
+    index,
+    qiBonus: current?.qiBonus ?? 0,
+    mastered,
+    next: n ? { name: n.name, minMastered: n.minMastered, qiBonus: n.qiBonus } : null,
+  };
+}
+
 /** Scales and wings multiply the additive pool (bonus stacking). */
 function goldItems(state: CultivatorState, rules: RulesConfig): number {
   const inv = state.inventory;
