@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OATH_TEXT, type GameEvent, CLOSED_DOOR_OATH } from "@cultivation/schema";
 import {
+  demonDeletionPreview,
   DAY,
   RULES_V1,
   RuleViolation,
@@ -288,6 +289,10 @@ describe("deleting heart demons", () => {
     );
     s = advanceTo(s, T0 + 14 * DAY);
     expect(s.soul.color).toBe("green");
+    // The warning before it says the same (ruling 1).
+    expect(demonDeletionPreview(s.soul, "b", T0 + 14 * DAY + H, RULES_V1)).toMatchObject({ ok: true, colorBefore: "green", colorAfter: "white", heldAtWhite: true, fed: [] });
+    expect(demonDeletionPreview(s.soul, "a", T0 + 14 * DAY + H, RULES_V1)).toMatchObject({ ok: false, code: "demon_defeated_locked" });
+    expect(s.soul.demons.b).toBeDefined();
     s = applyEvent(s, ev("HeartDemonDeleted", T0 + 14 * DAY + H, { demonId: "b" }));
     expect(s.soul.color).toBe("white");
     expect(s.soul.colorHistory.at(-1)?.reason).toBe("deletion");
