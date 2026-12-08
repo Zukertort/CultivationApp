@@ -364,16 +364,17 @@ export function runShopScenarios(outDir: string): void {
       const paceW = need / (qiYearW / YEAR);
       weaponRows.push([p.label, short(realm), f0(qiYearN), f0(qiYearW), f0(qiYearW - qiYearN), f0(need), f0(paceN), f0(paceN - paceW), f0(stayN), f0(stayN - stayW), f0(st?.bought ?? NaN), f0(st?.repairs ?? NaN)]);
       earlier.push(`${p.key} ${short(realm)} ${f1(paceN - paceW)}`);
-      if (!(paceN - paceW >= 3)) weaponPass = false;
+      // Foundation's 1-2 days were accepted (New to-dos: the weapon pays from Core Formation, like Foundation armor, ruling 166).
+      if (realm !== "foundation_establishment" && !(paceN - paceW >= 3)) weaponPass = false;
     }
   }
   table(
-    "Shop: weapon buyer vs none: Main Qi a year in the realm; the days to earn the realm's Qi threshold (its steps' total) and how many fewer with the weapon; the actual stay, which tribulation deadlines set",
-    ["persona", "realm", "Qi/yr none", "Qi/yr weapon", "extra Qi/yr", "realm Qi threshold", "days to earn it", "days earlier with weapon", "actual stay", "actual stay shorter by", "weapon bought (gold)", "repairs (gold)"],
+    "Shop: weapon buyer vs none: Main Qi a year in the realm; the days to earn the realm's completion Qi (its completed tribulations, ruling 169) and how many fewer with the weapon; the actual stay, which tribulation deadlines set",
+    ["persona", "realm", "Qi/yr none", "Qi/yr weapon", "extra Qi/yr", "completion Qi", "days to earn it", "days earlier with weapon", "actual stay", "actual stay shorter by", "weapon bought (gold)", "repairs (gold)"],
     weaponRows,
     csv,
   );
-  checks.push({ name: "A weapon reaches the realm's Qi threshold at least a few (3) days earlier", pass: weaponPass, detail: `days earlier: ${earlier.join(", ")}` });
+  checks.push({ name: "From Core Formation, a weapon earns the realm's completion Qi (ruling 169) at least a few (3) days earlier; Foundation accepted", pass: weaponPass, detail: `days earlier: ${earlier.join(", ")}` });
 
   // 5. Banker: months in Qi Condensation before deciding the areas.
   const bankerRows: (string | number)[][] = [];

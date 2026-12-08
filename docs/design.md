@@ -505,9 +505,9 @@ The MVP is the playable game (ruling 185): every realm through Immortal, the min
 - **9.** **Visual system with placeholder art** — code: the avatar as layers (class look, pose, aura, halo, gear, wings, companion; Character and world), an `Avatar` component fed by the state, the Home tab showing the animated avatar, companion and soul, and the core animations (breakthrough, level-up, tier change, color change). Placeholder art drawn in code first, behind a renderer interface, so real art swaps in without touching the screens (ruling 189). *(Built on visual/placeholder: ruling 208; the contract is docs/rive-contract.md.)*
 - **10.** **Art style and art** — design (every file and its name: docs/assets-plan.md): the style, then the sources (avatar, class looks, poses, the five companions, auras, halo, gear per realm, wings, items, cinematics), delivered as Rive files on the contract item 9 defines. *(Changed by ruling 213, Dec 6: no Rive for the MVP. The image renderer is built (stacked PNG layers, tinted from code, the generic breakthrough cinematic in code); the art is the MVP image pass, 26 avatar images, 12 icons and the app icon. Rive stays the post-MVP plan. Dec 7: every image delivered and integrated on art/integrate, ruling 214; the phone tests are in the Phone test queue.)*
 - **11.** **Sound** — both: a sound system with placeholder sounds (code, a registry of game events to sounds), then the sound sources (design). *(The code half is built on sound/registry: ruling 209. Closed Dec 7 by ruling 215: the MVP ships with the placeholder sounds; real sounds replace the files under the same names later.)*
-- **13.** **Release candidate** — code: the release build installed on the phone, a fresh log (ruling 188), the export tested as the backup. *(Dec 7: every gate passed and `pnpm build:android release --install` built and installed "Cultivation" (signed with the release key, not debuggable) beside "Cultivation Dev", as an update of the release the designer had installed that morning, same certificate, so its log was kept. The release phone tests are in the Phone test queue; Android Auto Backup is still the default, a proposal waits for the designer.)*
+- **13.** **Release candidate** — code: the release build installed on the phone, a fresh log (ruling 188), the export tested as the backup. *(Dec 7: every gate passed and `pnpm build:android release --install` built and installed "Cultivation" (signed with the release key, not debuggable) beside "Cultivation Dev", as an update of the release the designer had installed that morning, same certificate, so its log was kept. The release phone tests are in the Phone test queue; Android Auto Backup is set by ruling 217.)*
 
-**After the MVP**: Roadmap part 6 (the minimal server), 7 (LLM review, through the advisor interface, ruling 184) and 8 (narrative), then sync and accounts, then social.
+**After the MVP** (ruling 218): Roadmap 6a (the Hono server, the LLM provider interface, the privacy filter, the Soul opt-in), then 8 (narrative), 7 (claim review, through the advisor interface, ruling 184), 6b (the server takes over the rolls), sync and accounts, then social. The v1.x patch (rulings 217-235) comes first.
 
 ### Phone test queue
 
@@ -851,3 +851,11 @@ Decisions made while implementing the rules engine. They are settled: future ses
 
 215. The MVP ships with the placeholder sounds (the designer, Dec 7): MVP item 11 is closed. Real sounds replace the files in assets/sounds/ under the same names later (docs/assets-plan.md), with no code change.
 216. The pnpm store is the global default (the designer, Dec 7): `store-dir` is set to C:\dev\.pnpm-store in pnpm's global config, so `pnpm exec expo install` needs no `--store-dir` workaround. Always `pnpm` and `pnpm exec`, never npx or npm.
+
+### v1.x patch (Dec 8, 2026)
+
+Designer decisions from dogfooding the release build.
+
+217. Android Auto Backup (the designer, Dec 8, as proposed): the release build backs up only the real log, files/SQLite/cultivation.db with its -wal and -shm files, through `plugins/with-backup-rules.js` (fullBackupContent for Android 11 and below, dataExtractionRules for 12 and up, cloud backup and device transfer alike); evidence photos, the cache and the device flags are not backed up. The development build sets `allowBackup="false"`. The manual export (ruling 191) stays the main backup.
+218. Post-MVP order (the designer, Dec 8): Roadmap 6a (the Hono server, the LLM provider interface, the privacy filter, the Soul opt-in), then 8 (narrative), 7 (claim review), 6b (server rolls), sync and accounts, then social. The lore bible is the designer's. Whether the weekly chronicle stays is decided in part 8.
+
