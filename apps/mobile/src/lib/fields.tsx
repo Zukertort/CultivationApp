@@ -1,6 +1,7 @@
 /**
  * Form fields shared by the task, quest and tribulation forms: the due date
- * (a calendar day; the deadline is that local day's 23:59) and effort with
+ * (a calendar day; the deadline is that local day's 23:59; no default, ruling
+ * 220), a time of day on the scroll-wheel picker (ruling 234), and effort with
  * its meaning under each option (ruling 135).
  */
 import { useState } from "react";
@@ -50,10 +51,28 @@ function parseIsoDay(text: string): Date | null {
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-/** "Due date": a calendar day, shown with the days left. Android opens the system picker; the web build takes YYYY-MM-DD. */
-export function DateField({ title = "Due date", value, onChange, minDays = 0 }: { title?: string; value: Date; onChange: (d: Date) => void; minDays?: number }) {
-  const [text, setText] = useState(iso(value));
-  const deadline = endOfLocalDay(value);
+/**
+ * "Due date": a calendar day, shown with the days left. `null` shows "Pick a date": forms have no default date (ruling
+ * 220). Android opens the system picker; the web build takes YYYY-MM-DD. `max` caps the day (a quest member's date).
+ */
+export function DateField({
+  title = "Due date",
+  value,
+  onChange,
+  minDays = 0,
+  max,
+  hint,
+}: {
+  title?: string;
+  value: Date | null;
+  onChange: (d: Date) => void;
+  minDays?: number;
+  max?: Date;
+  hint?: string;
+}) {
+  const [text, setText] = useState(value ? iso(value) : "");
+  const deadline = value ? endOfLocalDay(value) : null;
+  const latest = max ?? dayIn(365);
   return (
     <View style={{ gap: 6 }}>
       <Text style={s.section}>{title}</Text>
@@ -64,7 +83,7 @@ export function DateField({ title = "Due date", value, onChange, minDays = 0 }: 
           onChangeText={(t) => {
             setText(t);
             const d = parseIsoDay(t);
-            if (d) onChange(d);
+            if (d && endOfLocalDay(d) <= endOfLocalDay(latest)) onChange(d);
           }}
           maxLength={10}
         />
@@ -74,20 +93,79 @@ export function DateField({ title = "Due date", value, onChange, minDays = 0 }: 
           style={s.date}
           onPress={() =>
             DateTimePickerAndroid.open({
-              value,
+              value: value ?? dayIn(Math.max(minDays, 1)),
               mode: "date",
               minimumDate: dayIn(minDays),
+              maximumDate: latest,
               // onValueChange fires only when a date is picked; dismissing calls onDismiss, which changes nothing.
               onValueChange: (_event, d) => onChange(d),
             })
           }
         >
-          <Text style={s.dateText}>{label(value)}</Text>
+          <Text style={[s.dateText, !value && { color: C.gold }]}>{value ? label(value) : "Pick a date"}</Text>
         </Pressable>
       )}
-      <T muted>
-        Due at 23:59 · {daysLeft(deadline)}
-      </T>
+      <T muted>{deadline !== null ? `Due at 23:59 · ${daysLeft(deadline)}` : (hint ?? "No date yet: pick one.")}</T>
+    </View>
+  );
+}
+
+/** "HH:MM" from minutes after midnight. */
+export const clockText = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/**
+ * A time of day on the scroll-wheel (spinner) picker (ruling 234): every time field in the app. The web build takes
+ * HH:MM. `onClear` adds a "No time" option.
+ */
+export function TimeField({ title, value, onChange, onClear, hint }: { title: string; value: number | null; onChange: (minutes: number) => void; onClear?: () => void; hint?: string }) {
+  const [text, setText] = useState(value === null ? "" : clockText(value));
+  const open = () => {
+    const d = new Date(now());
+    d.setHours(value === null ? 9 : Math.floor(value / 60), value === null ? 0 : value % 60, 0, 0);
+    DateTimePickerAndroid.open({
+      value: d,
+      mode: "time",
+      display: "spinner",
+      is24Hour: true,
+      onValueChange: (_event, picked) => onChange(picked.getHours() * 60 + picked.getMinutes()),
+    });
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={s.section}>{title}</Text>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+        {Platform.OS === "web" ? (
+          <View style={{ flex: 1 }}>
+            <Field
+              label="HH:MM"
+              value={text}
+              onChangeText={(t) => {
+                setText(t);
+                const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim());
+                if (m && Number(m[1]) < 24 && Number(m[2]) < 60) onChange(Number(m[1]) * 60 + Number(m[2]));
+              }}
+              maxLength={5}
+            />
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" style={[s.date, { flex: 1 }]} onPress={open}>
+            <Text style={[s.dateText, value === null && { color: C.muted }]}>{value === null ? "No time" : clockText(value)}</Text>
+          </Pressable>
+        )}
+        {onClear && value !== null ? (
+          <Pressable
+            accessibilityRole="button"
+            style={s.date}
+            onPress={() => {
+              setText("");
+              onClear();
+            }}
+          >
+            <Text style={s.dateText}>No time</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {hint ? <T muted>{hint}</T> : null}
     </View>
   );
 }
