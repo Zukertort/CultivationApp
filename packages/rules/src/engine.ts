@@ -36,6 +36,12 @@ import {
   onTaskDefined,
   onTaskRestored,
   onTaskWorkedOn,
+  onDateMoved,
+  onTaskTimeSet,
+  onDifficultyCalibrated,
+  onQuestCancelled,
+  onDescriptionAdded,
+  onQuestMemberAdded,
   shiftDeadlinesAfterRest,
   type MainState,
 } from "./main.js";
@@ -779,6 +785,12 @@ const handlers: { [T in GameEvent["type"]]: Handler<T> } = {
   MainTaskRestored: onTaskRestored,
   MainItemExtended: onItemExtended,
   MainTaskWorkedOn: onTaskWorkedOn,
+  MainDateMoved: onDateMoved,
+  MainTaskTimeSet: onTaskTimeSet,
+  MainDifficultyCalibrated: (s, e) => onDifficultyCalibrated(s, e),
+  MainQuestCancelled: onQuestCancelled,
+  MainDescriptionAdded: (s, e) => onDescriptionAdded(s, e),
+  MainQuestMemberAdded: onQuestMemberAdded,
   MainQuestDropRolled: (s, e) => {
     // Nothing pending: a duplicate roll, or one a rebalance no longer earns. Flagged, never applied.
     if (!onQuestDropRolled(s, e)) s.anomalies.push({ at: e.at, code: "orphan_quest_drop_roll" });

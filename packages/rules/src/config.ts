@@ -136,12 +136,22 @@ export interface MainRules {
   /** Paying completions per task name per local day (ruling 39). */
   maxPaidPerNamePerDay: number;
   maxDeadlineDays: number;
+  /** Members a quest holds (ruling 54; the schema's limit). */
+  maxQuestMembers: number;
   extension: {
     /** Days after the deadline when the one extension can still be bought. */
     windowDays: number;
     /** Price: the item's base gold (unfinished tasks for a quest), at least this. */
     minPrice: number;
   };
+  /**
+   * Date moves (ruling 221): free within `freeMinutes` of the item's creation
+   * (typos); otherwise `goldShare` of the item's base gold (an open quest's
+   * unfinished members), so moving costs a small share of what the work pays,
+   * well under the extension and above zero. Moving one item `churn.moves`
+   * times within `churn.windowDays` (free moves not counted) is flagged.
+   */
+  dateMove: { freeMinutes: number; goldShare: number; churn: { moves: number; windowDays: number } };
   tax: {
     /** Main's tax for one idle day; a missed occurrence costs this x (period days / count). */
     main: { qi: number; gold: number };
@@ -461,7 +471,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.32.0",
+  version: "1.33.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -623,7 +633,10 @@ export const RULES_V1: RulesConfig = Object.freeze({
     repetition: { fullValueWeeks: 4, weeklyLoss: 0.15, floor: 0.25 },
     maxPaidPerNamePerDay: 2,
     maxDeadlineDays: 365,
+    maxQuestMembers: 52,
     extension: { windowDays: 3, minPrice: 5 },
+    // SIM: tools/sim/src/datemove.ts (ruling 221).
+    dateMove: { freeMinutes: 60, goldShare: 0.1, churn: { moves: 3, windowDays: 30 } },
     tax: {
       main: { qi: 5, gold: 5 },
       sideFraction: 0.2,

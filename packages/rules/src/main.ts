@@ -7,7 +7,7 @@
  * in the event; expiry, ticks, idle tax, debt, deviation and quest bonuses are
  * all derived from time and the event log.
  */
-import type { Difficulty, Effort, EventOf, MainQuestDrop, Period, TaskSchedule } from "@cultivation/schema";
+import type { Difficulty, Effort, EventOf, MainQuestDrop, Period, TaskSchedule, TaskTime } from "@cultivation/schema";
 import { RULES_V1, type MainPath, type Realm, type RepetitionRules, type RulesConfig } from "./config.js";
 import type { CultivatorState } from "./engine.js";
 import { addPotion, chargeTax, earnGold, earnQi, mainQiMultiplier, potionKind, trainingGoldMultiplier } from "./economy.js";
@@ -71,6 +71,16 @@ export interface MainTask {
   /** Cross-path tags (ruling 116): also a Body routine, and the demon it also damages. */
   crossBody: boolean;
   crossSoulDemonId: string | null;
+  /** Optional, added once if empty at creation, then locked (ruling 224). */
+  description: string | null;
+  /** "This task is stressful" (ruling 226): locked at creation, no reward change. */
+  stressful: boolean;
+  /** The notification time (ruling 225), or null. */
+  time: TaskTime | null;
+  /** Completions when the difficulty was last calibrated: one calibration per completion (ruling 222). */
+  calibratedAfter: number;
+  /** Paid date moves, for the churn flag (ruling 221). */
+  dateMoves: number[];
 }
 
 export interface MainQuest {
@@ -85,6 +95,11 @@ export interface MainQuest {
   bonusQi: number;
   /** The tribulation this quest prepares for: display only (ruling 132). */
   preparesFor: string | null;
+  description: string | null;
+  /** When the whole quest was cancelled (ruling 223). */
+  cancelledAt: number | null;
+  /** Paid date moves, for the churn flag (ruling 221). */
+  dateMoves: number[];
 }
 
 export interface Lineage {
@@ -134,7 +149,8 @@ export interface IntegrityFlag {
     | "revived"
     | "demon_deleted"
     | "demon_renamed"
-    | "own_discipline_renamed";
+    | "own_discipline_renamed"
+    | "date_churn";
   /** The task or tribulation; the progression step for an override; the realm left for a repent or death; the quest for a revival. */
   id: string;
   /** Edits and deletions: the price kind. Closures: why. Repents and deaths: the repent count in that realm. */
@@ -184,6 +200,8 @@ export interface MainState {
   drops: Record<MainQuestDrop, number>;
   /** Main Qi and gold earned from tasks and quest bonuses, bonuses included, before any debt repayment. */
   earned: { qi: number; gold: number };
+  /** Completions of tasks marked stressful (ruling 226): Home's tally. */
+  stressfulConquered: number;
 }
 
 export function initialMain(): MainState {
@@ -213,6 +231,7 @@ export function initialMain(): MainState {
     rollsToday: 0,
     drops: { none: 0, gain_potion: 0, legendary_potion: 0 },
     earned: { qi: 0, gold: 0 },
+    stressfulConquered: 0,
   };
 }
 
@@ -375,6 +394,7 @@ export function mainTaskStatus(state: CultivatorState, taskId: string, rules: Ru
 export function mainQuestStatus(state: CultivatorState, questId: string, rules: RulesConfig = RULES_V1): ItemStatus | null {
   const q = state.main.quests[questId];
   if (!q) return null;
+  if (q.cancelledAt !== null) return "cancelled";
   // Completed when every member is done or failed; a quest whose members all failed or were cancelled is gone (ruling 61).
   if (q.completedAt !== null) return q.taskIds.some((id) => state.main.tasks[id]!.status === "completed") ? "completed" : "gone";
   return dueStatus(q.due, state.rest, state.clock, rules);
@@ -390,6 +410,13 @@ function checkDeadline(deadline: number, at: number, rules: RulesConfig): void {
 function checkSchedule(schedule: TaskSchedule, at: number, rules: RulesConfig): void {
   if (schedule.kind === "once") checkDeadline(schedule.deadline, at, rules);
   else if (schedule.endsAt !== undefined && schedule.endsAt <= at) violate("ends_in_past", "the end date must be in the future");
+}
+
+/** A time's day fits the schedule (ruling 225): a weekday only on a weekly task, a day of the month only on a monthly one. */
+function checkTime(time: TaskTime | null | undefined, recurring: { per: Period } | null): void {
+  if (!time) return;
+  if (time.weekday !== undefined && recurring?.per !== "week") violate("time_day_mismatch", "only a weekly task takes a weekday");
+  if (time.monthDay !== undefined && recurring?.per !== "month") violate("time_day_mismatch", "only a monthly task takes a day of the month");
 }
 
 /**
@@ -449,12 +476,20 @@ export function markActivity(m: MainState, path: MainPath, at: number): void {
   }
 }
 
-function addTask(
-  s: CultivatorState,
-  e: { at: number; taskId: string; name: string; difficulty: Difficulty; effort: Effort; alsoBody?: boolean | undefined; alsoSoulDemonId?: string | undefined },
-  schedule: TaskSchedule | null,
-  questId: string | null,
-): void {
+interface TaskFields {
+  at: number;
+  taskId: string;
+  name: string;
+  difficulty: Difficulty;
+  effort: Effort;
+  alsoBody?: boolean | undefined;
+  alsoSoulDemonId?: string | undefined;
+  description?: string | undefined;
+  stressful?: boolean | undefined;
+  time?: TaskTime | undefined;
+}
+
+function addTask(s: CultivatorState, e: TaskFields, schedule: TaskSchedule | null, questId: string | null): void {
   const key = normalizeName(e.name);
   s.main.lineages[key] ??= { difficulty: e.difficulty, firstCompletedAt: null, ageMs: 0, paidDay: -1, paidToday: 0, recurringTaskId: null };
   const task: MainTask = {
@@ -477,6 +512,11 @@ function addTask(
     failedAt: null,
     crossBody: e.alsoBody === true,
     crossSoulDemonId: e.alsoSoulDemonId ?? null,
+    description: e.description ?? null,
+    stressful: e.stressful === true,
+    time: e.time ? { ...e.time } : null,
+    calibratedAfter: 0,
+    dateMoves: [],
   };
   s.main.tasks[e.taskId] = task;
   if (task.recurring) s.main.lineages[key]!.recurringTaskId = e.taskId;
@@ -486,6 +526,7 @@ export function onTaskDefined(s: CultivatorState, e: EventOf<"MainTaskDefined">,
   if (s.main.tasks[e.taskId]) violate("duplicate_task", `task ${e.taskId} already exists`);
   checkSchedule(e.schedule, e.at, rules);
   checkCrossTags(s, e, rules);
+  checkTime(e.time, e.schedule.kind === "recurring" ? e.schedule : null);
   const old = e.replaces === undefined ? null : replacedTask(s, e.replaces, e.at, e.schedule, rules);
   checkName(s, normalizeName(e.name), e.difficulty, e.at, rules);
   addTask(s, e, e.schedule, null);
@@ -526,17 +567,10 @@ export function onMainQuestDefined(s: CultivatorState, e: EventOf<"MainQuestDefi
   checkDeadline(e.deadline, e.at, rules);
   const keys = new Set<string>();
   for (const t of e.tasks) {
-    if (s.main.tasks[t.taskId]) violate("duplicate_task", `task ${t.taskId} already exists`);
     const key = normalizeName(t.name);
     if (keys.has(key)) violate("name_in_use", "two tasks in one quest can't share a name");
     keys.add(key);
-    checkName(s, key, t.difficulty, e.at, rules);
-    checkCrossTags(s, t, rules);
-    // A milestone's deadline is on or before the quest's (ruling 50).
-    if (t.deadline !== undefined) {
-      if (t.deadline <= e.at) violate("deadline_in_past", "the deadline must be in the future");
-      if (t.deadline > e.deadline) violate("milestone_after_quest", "a milestone's deadline is on or before the quest's");
-    }
+    checkMember(s, t, e.deadline, e.at, rules);
   }
   s.main.quests[e.questId] = {
     name: e.name,
@@ -546,10 +580,40 @@ export function onMainQuestDefined(s: CultivatorState, e: EventOf<"MainQuestDefi
     completedAt: null,
     bonusQi: 0,
     preparesFor: e.tribulationId ?? null,
+    description: e.description ?? null,
+    cancelledAt: null,
+    dateMoves: [],
   };
   for (const t of e.tasks) {
     addTask(s, { ...t, at: e.at }, t.deadline === undefined ? null : { kind: "once", deadline: t.deadline }, e.questId);
   }
+}
+
+type MemberFields = Omit<TaskFields, "at"> & { deadline?: number | undefined };
+
+/** A new quest member's checks: a new id and name, its cross tags and time, and a milestone date in the future, on or before the quest's (ruling 50). */
+function checkMember(s: CultivatorState, t: MemberFields, questDeadline: number, at: number, rules: RulesConfig): void {
+  if (s.main.tasks[t.taskId]) violate("duplicate_task", `task ${t.taskId} already exists`);
+  checkName(s, normalizeName(t.name), t.difficulty, at, rules);
+  checkCrossTags(s, t, rules);
+  checkTime(t.time, null);
+  if (t.deadline !== undefined) {
+    if (t.deadline <= at) violate("deadline_in_past", "the deadline must be in the future");
+    if (t.deadline > questDeadline) violate("milestone_after_quest", "a milestone's deadline is on or before the quest's");
+  }
+}
+
+/** Adds a member to an open quest (ruling 227), with the same checks as at creation. */
+export function onQuestMemberAdded(s: CultivatorState, e: EventOf<"MainQuestMemberAdded">, rules: RulesConfig): void {
+  const q = s.main.quests[e.questId];
+  if (!q) violate("unknown_quest", `quest ${e.questId} does not exist`);
+  if (q.completedAt !== null || dueStatus(q.due, s.rest, e.at, rules) !== "open") violate("quest_not_open", "members are added to an open quest");
+  if (q.taskIds.length >= rules.main.maxQuestMembers) violate("quest_full", `a quest holds at most ${rules.main.maxQuestMembers} tasks`);
+  const key = normalizeName(e.task.name);
+  if (q.taskIds.some((id) => s.main.tasks[id]!.key === key)) violate("name_in_use", "two tasks in one quest can't share a name");
+  checkMember(s, e.task, effectiveDeadline(q.due, s.rest, e.at), e.at, rules);
+  q.taskIds.push(e.task.taskId);
+  addTask(s, { ...e.task, at: e.at }, e.task.deadline === undefined ? null : { kind: "once", deadline: e.task.deadline }, e.questId);
 }
 
 /** Complete a Main task. Returns the repetition decay of a paying completion (for cross-path credit), or null when it paid nothing. */
@@ -566,6 +630,7 @@ export function onTaskCompleted(s: CultivatorState, e: EventOf<"MainTaskComplete
 
   markActivity(m, "main", e.at);
   t.completions += 1;
+  if (t.stressful) m.stressfulConquered += 1;
   cancelPostponed(m, t);
   const lineage = m.lineages[t.key]!;
   const day = localDay(e.at, s.tzOffsetMinutes);
@@ -770,6 +835,151 @@ export function onTaskRestored(s: CultivatorState, e: EventOf<"MainTaskRestored"
   t.recurring = next;
   t.due = null;
   lineage.recurringTaskId = e.taskId;
+}
+
+/** The fee for moving a date (ruling 221): a share of the item's base gold, free within the first hour after creation. */
+export function dateMoveFee(state: CultivatorState, item: "task" | "quest", itemId: string, at: number, rules: RulesConfig = RULES_V1): number {
+  const m = state.main;
+  const c = rules.main.dateMove;
+  let definedAt: number;
+  let points: number;
+  if (item === "task") {
+    const t = m.tasks[itemId];
+    if (!t) return 0;
+    definedAt = t.definedAt;
+    points = workPoints(t.difficulty, t.effort, rules);
+  } else {
+    const q = m.quests[itemId];
+    if (!q) return 0;
+    definedAt = q.due.definedAt;
+    points = q.taskIds
+      .map((id) => m.tasks[id]!)
+      .filter((t) => t.status === "open" && t.failedAt === null)
+      .reduce((sum, t) => sum + workPoints(t.difficulty, t.effort, rules), 0);
+  }
+  if (at - definedAt <= c.freeMinutes * MINUTE) return 0;
+  return goldForPoints(points, rules) * c.goldShare;
+}
+
+/**
+ * Moves a date (ruling 221): an open one-time task's deadline, an open
+ * quest's deadline, or a member's own date (set when it had none). A member
+ * stays on or before its quest's deadline, a quest on or after its members'
+ * dates, and nothing goes past a year out. The fee is charged unless the move
+ * is within the first hour; paid moves of one item past the churn count in 30
+ * days are flagged in the integrity log.
+ */
+export function onDateMoved(s: CultivatorState, e: EventOf<"MainDateMoved">, rules: RulesConfig): void {
+  const m = s.main;
+  let due: Due | null;
+  let moves: number[];
+  if (e.item === "task") {
+    const t = m.tasks[e.itemId];
+    if (!t) violate("unknown_task", `task ${e.itemId} does not exist`);
+    if (t.recurring) violate("date_move_recurring", "a recurring task has no date to move");
+    const st = statusAt(s, t, e.at, rules);
+    if (st === "expired") violate("task_expired", "the deadline has passed: buy the extension instead");
+    if (st !== "open") violate(`task_${st}`, `the task is ${st}`);
+    if (t.questId !== null) {
+      const q = m.quests[t.questId]!;
+      if (e.deadline > effectiveDeadline(q.due, s.rest, e.at)) violate("milestone_after_quest", "a member's date stays on or before the quest's deadline");
+    }
+    due = t.due;
+    moves = t.dateMoves;
+  } else {
+    const q = m.quests[e.itemId];
+    if (!q) violate("unknown_quest", `quest ${e.itemId} does not exist`);
+    if (q.cancelledAt !== null) violate("quest_cancelled", "the quest was cancelled");
+    if (q.completedAt !== null) violate("quest_completed", "the quest is completed");
+    const st = dueStatus(q.due, s.rest, e.at, rules);
+    if (st !== "open") violate("quest_expired", "the deadline has passed: buy the extension instead");
+    for (const id of q.taskIds) {
+      const t = m.tasks[id]!;
+      if (t.due && t.status === "open" && t.failedAt === null && e.deadline < t.due.deadline) {
+        violate("quest_before_milestone", "the quest's deadline stays on or after its members' dates");
+      }
+    }
+    due = q.due;
+    moves = q.dateMoves;
+  }
+  checkDeadline(e.deadline, e.at, rules);
+  if (due && due.deadline === e.deadline) violate("same_date", "that is already the date");
+  const fee = dateMoveFee(s, e.item, e.itemId, e.at, rules);
+  if (fee > 0) {
+    noPurchaseWhileDead(s);
+    if (s.gold < fee) violate("insufficient_gold", `moving the date costs ${fee.toFixed(2)} gold`);
+    s.gold -= fee;
+    const c = rules.main.dateMove.churn;
+    const kept = moves.filter((at) => at > e.at - c.windowDays * DAY);
+    moves.length = 0;
+    moves.push(...kept, e.at);
+    if (moves.length >= c.moves) m.flags.push({ at: e.at, code: "date_churn", id: e.itemId, detail: e.item });
+  }
+  if (due) {
+    due.deadline = e.deadline;
+    due.originalMs = e.deadline - due.definedAt;
+  } else {
+    // A member without its own date gets one: it becomes a milestone (ruling 50).
+    const t = m.tasks[e.itemId]!;
+    t.due = { deadline: e.deadline, definedAt: t.definedAt, originalMs: e.deadline - t.definedAt, extended: false };
+  }
+}
+
+/** Sets a task's notification time (ruling 225): free, any number of times; the date is moved by a date move. */
+export function onTaskTimeSet(s: CultivatorState, e: EventOf<"MainTaskTimeSet">, rules: RulesConfig): void {
+  const t = s.main.tasks[e.taskId];
+  if (!t) violate("unknown_task", `task ${e.taskId} does not exist`);
+  const st = statusAt(s, t, e.at, rules);
+  if (st !== "open" && st !== "expired") violate(`task_${st}`, `the task is ${st}`);
+  checkTime(e.time, t.recurring);
+  t.time = e.time ? { ...e.time } : null;
+}
+
+/**
+ * Corrects a task's difficulty after a completion (ruling 222): the payout
+ * made stays, the new rating applies from the next completion (a recurring
+ * task's next occurrences, or "Do again" of a one-time task, which shares its
+ * name), and decay continues. Once per completion.
+ */
+export function onDifficultyCalibrated(s: CultivatorState, e: EventOf<"MainDifficultyCalibrated">): void {
+  const t = s.main.tasks[e.taskId];
+  if (!t) violate("unknown_task", `task ${e.taskId} does not exist`);
+  if (t.completions === 0) violate("calibrate_after_completion", "a difficulty is calibrated only after completing the task");
+  if (t.completions <= t.calibratedAfter) violate("already_calibrated", "one calibration per completion");
+  if (t.difficulty === e.difficulty) violate("same_difficulty", "that is already the difficulty");
+  t.difficulty = e.difficulty;
+  t.calibratedAfter = t.completions;
+  s.main.lineages[t.key]!.difficulty = e.difficulty;
+}
+
+/**
+ * Cancels a whole quest (ruling 223): every unfinished member is cancelled
+ * and its postponed tax charged (ruling 59); the quest pays nothing more and
+ * forfeits its item roll, keeping bonus stages already paid (ruling 60).
+ */
+export function onQuestCancelled(s: CultivatorState, e: EventOf<"MainQuestCancelled">, rules: RulesConfig): void {
+  const q = s.main.quests[e.questId];
+  if (!q) violate("unknown_quest", `quest ${e.questId} does not exist`);
+  if (q.cancelledAt !== null) violate("quest_cancelled", "the quest was already cancelled");
+  if (q.completedAt !== null) violate("quest_completed", "the quest is completed");
+  if (dueStatus(q.due, s.rest, e.at, rules) === "gone") violate("quest_gone", "the quest is gone");
+  for (const id of q.taskIds) {
+    const t = s.main.tasks[id]!;
+    if (t.status !== "open" || t.failedAt !== null) continue;
+    t.status = "cancelled";
+    chargePostponed(s, t, e.at, rules);
+  }
+  q.forfeited = true;
+  q.cancelledAt = e.at;
+  q.completedAt = e.at;
+}
+
+/** Adds the description an item was created without, once (ruling 224). */
+export function onDescriptionAdded(s: CultivatorState, e: EventOf<"MainDescriptionAdded">): void {
+  const item = e.item === "task" ? s.main.tasks[e.itemId] : s.main.quests[e.itemId];
+  if (!item) violate(`unknown_${e.item}`, `${e.item} ${e.itemId} does not exist`);
+  if (item.description !== null) violate("description_locked", "the description is locked once written");
+  item.description = e.description;
 }
 
 export function onItemExtended(s: CultivatorState, e: EventOf<"MainItemExtended">, rules: RulesConfig): void {
@@ -1115,6 +1325,47 @@ export function questDeadlineAlerts(state: CultivatorState, rules: RulesConfig =
   return out.sort((a, b) => a.at - b.at);
 }
 
+
+/**
+ * Timed tasks' notifications from `from` to `until` (ruling 225): a one-time
+ * task (a quest member included) on its deadline's local date; a daily task
+ * every day; a weekly one on its weekday and a monthly one on its day of the
+ * month (the month's last day when shorter), none without them; a yearly one
+ * never. A recurring task whose current period is already done skips the
+ * rest of that period. Quiet hours and rest are applied by the push plan.
+ */
+export function taskTimeAlerts(state: CultivatorState, from: number, until: number, rules: RulesConfig = RULES_V1): { taskId: string; at: number }[] {
+  const tz = state.tzOffsetMinutes;
+  const start = (day: number) => day * DAY - tz * MINUTE;
+  const out: { taskId: string; at: number }[] = [];
+  for (const [taskId, t] of Object.entries(state.main.tasks)) {
+    const time = t.time;
+    if (!time || statusAt(state, t, state.clock, rules) !== "open") continue;
+    const r = t.recurring;
+    if (!r) {
+      const due = taskDue(state.main, t);
+      if (!due) continue;
+      const at = start(localDay(effectiveDeadline(due, state.rest, state.clock), tz)) + time.minutes * MINUTE;
+      if (at >= from && at <= until) out.push({ taskId, at });
+      continue;
+    }
+    if (r.per === "year" || (r.per === "week" && time.weekday === undefined) || (r.per === "month" && time.monthDay === undefined)) continue;
+    for (let day = localDay(from, tz); day <= localDay(until, tz); day++) {
+      const at = start(day) + time.minutes * MINUTE;
+      if (at < from || at > until || at < r.activeFrom || (r.endsAt !== null && at >= r.endsAt)) continue;
+      const date = new Date(day * DAY);
+      if (r.per === "week" && ((date.getUTCDay() + 6) % 7) + 1 !== time.weekday) continue;
+      if (r.per === "month") {
+        const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+        if (date.getUTCDate() !== Math.min(time.monthDay!, last)) continue;
+      }
+      // The current period is already done: nothing to remind until the next one.
+      if (periodKey(r.per, at, tz) === r.period.key && r.period.done >= r.count) continue;
+      out.push({ taskId, at });
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
 
 /** The cosmetic cultivation streak (ruling 57): no rewards attached. */
 export function cultivationStreak(state: CultivatorState): { current: number; best: number } {

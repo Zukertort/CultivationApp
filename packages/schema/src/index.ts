@@ -235,12 +235,34 @@ const RecurringSchedule = z
 /** One-time (deadline, expires, one paid extension) or recurring (frequency, never expires). */
 export const TaskSchedule = z.union([OnceSchedule, RecurringSchedule]);
 
+/** Minutes after local midnight, 0-1439. */
+const localMinutes = z.number().int().min(0).max(1439);
+
+/**
+ * A task's notification time (ruling 225): only a notification, never a
+ * deadline. A one-time task is notified on its deadline's date; a daily task
+ * every day; a weekly one on `weekday` (ISO, 1 = Monday) and a monthly one on
+ * `monthDay` (the month's last day when shorter), none without them.
+ */
+export const TaskTime = z.object({
+  minutes: localMinutes,
+  weekday: z.number().int().min(1).max(7).optional(),
+  monthDay: z.number().int().min(1).max(31).optional(),
+});
+
+/** An optional description (ruling 224); on a Soul-tagged task it is Soul content for the privacy filter. */
+const description = z.string().min(1).max(2000);
+
 const mainTaskFields = {
   taskId: id,
   /** Repetition is tracked by name: "Math exercise II" starts fresh. */
   name: z.string().min(1).max(120),
   difficulty: Difficulty,
   effort: Effort,
+  description: description.optional(),
+  /** "This task is stressful" (ruling 226): no reward change, a System message on completion. Locked at creation. */
+  stressful: z.boolean().optional(),
+  time: TaskTime.optional(),
   /** Cross-path tags (rulings 116-117): a paying completion also counts as a Body routine, as the class group allows. */
   alsoBody: z.boolean().optional(),
   /** Cross-path tags: a paying completion also damages this heart demon, as the class group allows. */
@@ -260,6 +282,9 @@ export const MainTaskDefined = z.object({
   replaces: id.optional(),
 });
 
+/** A quest member: a one-time task, with its own deadline on or before the quest's (a milestone; ruling 50). */
+const QuestMember = z.object({ ...mainTaskFields, deadline: epochMs.optional() });
+
 /**
  * A quest bundles 2-52 new one-time tasks (52: weekly milestones for a year;
  * ruling 54). A member without a deadline shares the quest's; one with its
@@ -270,8 +295,9 @@ export const MainQuestDefined = z.object({
   type: z.literal("MainQuestDefined"),
   questId: id,
   name: z.string().min(1).max(120),
+  description: description.optional(),
   deadline: epochMs,
-  tasks: z.array(z.object({ ...mainTaskFields, deadline: epochMs.optional() })).min(2).max(52),
+  tasks: z.array(QuestMember).min(2).max(52),
   /** The tribulation this quest prepares for: display only, no reward effect (ruling 132). */
   tribulationId: id.optional(),
 });
@@ -341,6 +367,63 @@ export const MainItemExtended = z.object({
   itemId: id,
   /** The new deadline. */
   until: epochMs,
+});
+
+/**
+ * Moves a date (ruling 221): a one-time task's deadline, a quest's deadline,
+ * or a quest member's own date (added when it had none). Free within the
+ * first hour after creation; otherwise a small gold fee. Never past a year
+ * out; a member stays within its quest's deadline.
+ */
+export const MainDateMoved = z.object({
+  ...base,
+  type: z.literal("MainDateMoved"),
+  item: z.enum(["task", "quest"]),
+  itemId: id,
+  deadline: epochMs,
+});
+
+/** Sets, changes or clears a task's notification time (ruling 225): free, any number of times. */
+export const MainTaskTimeSet = z.object({
+  ...base,
+  type: z.literal("MainTaskTimeSet"),
+  taskId: id,
+  time: TaskTime.nullable(),
+});
+
+/**
+ * Corrects a task's difficulty after a completion (ruling 222): the payout
+ * made stays; the rating applies from the next completion, decay continuing.
+ */
+export const MainDifficultyCalibrated = z.object({
+  ...base,
+  type: z.literal("MainDifficultyCalibrated"),
+  taskId: id,
+  difficulty: Difficulty,
+});
+
+/** Cancels a whole quest (ruling 223): no bonus or item roll; stages already paid are kept; postponed tax is charged. */
+export const MainQuestCancelled = z.object({
+  ...base,
+  type: z.literal("MainQuestCancelled"),
+  questId: id,
+});
+
+/** Adds the description a task or quest was created without, once (ruling 224). */
+export const MainDescriptionAdded = z.object({
+  ...base,
+  type: z.literal("MainDescriptionAdded"),
+  item: z.enum(["task", "quest"]),
+  itemId: id,
+  description,
+});
+
+/** Adds a member to an open quest (ruling 227). */
+export const MainQuestMemberAdded = z.object({
+  ...base,
+  type: z.literal("MainQuestMemberAdded"),
+  questId: id,
+  task: QuestMember,
 });
 
 // ---- Tribulations -----------------------------------------------------------
@@ -600,9 +683,6 @@ export const CompanionPetted = z.object({
   type: z.literal("CompanionPetted"),
 });
 
-/** Minutes after local midnight, 0-1439. */
-const localMinutes = z.number().int().min(0).max(1439);
-
 /** The daily reminder's local time (ruling 128); 9:00 until set. */
 export const DailyReminderSet = z.object({
   ...base,
@@ -734,6 +814,12 @@ export const GameEvent = z.discriminatedUnion("type", [
   MainItemExtended,
   MainTaskWorkedOn,
   MainQuestDropRolled,
+  MainDateMoved,
+  MainTaskTimeSet,
+  MainDifficultyCalibrated,
+  MainQuestCancelled,
+  MainDescriptionAdded,
+  MainQuestMemberAdded,
   TribulationDeclared,
   TribulationEdited,
   TribulationDeleted,
@@ -773,6 +859,7 @@ export type Difficulty = z.infer<typeof Difficulty>;
 export type Effort = z.infer<typeof Effort>;
 export type Period = z.infer<typeof Period>;
 export type TaskSchedule = z.infer<typeof TaskSchedule>;
+export type TaskTime = z.infer<typeof TaskTime>;
 export type MainQuestDrop = z.infer<typeof MainQuestDrop>;
 export type ClaimEvidence = z.infer<typeof ClaimEvidence>;
 export type ClassId = z.infer<typeof ClassId>;

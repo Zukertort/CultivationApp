@@ -220,3 +220,21 @@ describe("Qi Condensation lock", () => {
     expect(parseEvent({ id: "e1", userId: "u1", at: 0, type: "AreasLocked" }).type).toBe("AreasLocked");
   });
 });
+
+describe("v1.x task events (rulings 220-227)", () => {
+  const b = { id: "e1", userId: "u1", at: 0 };
+  const task = { taskId: "t", name: "Call", difficulty: "easy", effort: "quick" };
+  it("accepts descriptions, the stressful flag and times on tasks and members", () => {
+    const e = parseEvent({ ...b, type: "MainTaskDefined", ...task, description: "the bank", stressful: true, time: { minutes: 960, weekday: 3 }, schedule: { kind: "recurring", count: 1, per: "week" } });
+    expect(e.type).toBe("MainTaskDefined");
+    expect(() => parseEvent({ ...b, type: "MainTaskDefined", ...task, time: { minutes: 1440 }, schedule: { kind: "once", deadline: 5 } })).toThrow();
+    expect(parseEvent({ ...b, type: "MainQuestMemberAdded", questId: "q", task: { ...task, deadline: 9, time: { minutes: 600 } } }).type).toBe("MainQuestMemberAdded");
+  });
+  it("accepts moves, times, calibration, quest cancels and added descriptions", () => {
+    expect(parseEvent({ ...b, type: "MainDateMoved", item: "quest", itemId: "q", deadline: 9 }).type).toBe("MainDateMoved");
+    expect(parseEvent({ ...b, type: "MainTaskTimeSet", taskId: "t", time: null }).type).toBe("MainTaskTimeSet");
+    expect(parseEvent({ ...b, type: "MainDifficultyCalibrated", taskId: "t", difficulty: "hard" }).type).toBe("MainDifficultyCalibrated");
+    expect(parseEvent({ ...b, type: "MainQuestCancelled", questId: "q" }).type).toBe("MainQuestCancelled");
+    expect(() => parseEvent({ ...b, type: "MainDescriptionAdded", item: "task", itemId: "t", description: "" })).toThrow();
+  });
+});
