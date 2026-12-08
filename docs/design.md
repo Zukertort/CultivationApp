@@ -540,6 +540,11 @@ Everything that needs the phone, collected here instead of stopping for it (Dec 
 - [ ] Forms close on save (ruling 228): New skill and New exercise or routine close after saving, the screen scrolls to the new item with a gold outline for a moment and the System banner at the top; a rejected save (e.g. a duplicate name) keeps the form open with the input.
 - [ ] Keyboard (ruling 233): in every form, tap the lowest field (Body's skill ranks, a task's name, the claim form's evidence link, the oath, Settings' fields): it scrolls above the keyboard and stays visible while typing; closing the keyboard leaves the screen scrollable to its end.
 - [ ] Release, Auto Backup (ruling 217): with the release installed, `adb shell dumpsys backup` lists the package as eligible; `adb shell bmgr backupnow io.github.zukertort.cultivation` succeeds; the development build is not eligible (allowBackup false).
+- [ ] - [ ] Task form (rulings 220, 225, 226): New task shows "Pick a date"; Review without a date refuses; pick a date and a time on the wheel, tick "This task is stressful", Review shows the summary and the lock note; Create closes the form, scrolls to the task with the gold outline and the System banner.
+- [ ] - [ ] Timed-task push (ruling 225): a task with a time a few minutes ahead notifies "It's time: {task}" at that time; none during quiet hours or rest; Settings lists it as outside the daily limit.
+- [ ] - [ ] Row actions (rulings 221, 222, 224): More → move the date (free in the first hour, then the fee shown on the button), change the time, add a description once; Done this week → Calibrate, then Do again starts at the new difficulty.
+- [ ] - [ ] Stressful completion (ruling 226): Done on a stressful task plays the reward sound, shows the gold System banner with one of the three lines, and Home's card counts it.
+- [ ] - [ ] Quest panel (rulings 223, 227): New quest → "Add new task" three times, remove one, Review, Start; the quest card's "Add new task" adds a member later; More → "Cancel the whole quest" cancels its unfinished tasks.
 
 ## Rulings
 

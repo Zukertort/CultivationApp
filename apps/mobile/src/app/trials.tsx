@@ -25,7 +25,7 @@ import { EvidencePicker } from "../lib/evidence";
 import { DateField, dayIn, daysLeft, endOfLocalDay } from "../lib/fields";
 import { now as clockNow } from "../lib/clock";
 import { useStore } from "../lib/store";
-import { Button, C, Card, Chip, Field, Note, Row, Screen, T, when, words } from "../lib/ui";
+import { Button, C, Card, Chip, Field, Note, Row, Screen, Spot, T, useSpotlight, when, words } from "../lib/ui";
 
 type Result = (ok: boolean, text: string) => void;
 
@@ -125,7 +125,9 @@ export default function Trials() {
       ) : null}
 
       {active.map(({ id, t, st }) => (
-        <TribulationCard key={id} id={id} t={t} st={st} onResult={result} />
+        <Spot key={id} id={id}>
+          <TribulationCard id={id} t={t} st={st} onResult={result} />
+        </Spot>
       ))}
       {passed.length > 0 ? (
         <Card title="Passed in this realm">
@@ -155,20 +157,25 @@ export default function Trials() {
 
 function Declare({ onResult }: { onResult: Result }) {
   const { state, log } = useStore();
+  const spotlight = useSpotlight();
   const addQi = tribulationAddPrice(state);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [criteria, setCriteria] = useState("");
   const [due, setDue] = useState(() => dayIn(30));
+  const [error, setError] = useState<string | null>(null);
   if (!open) return <Button label="Declare a tribulation" onPress={() => setOpen(true)} />;
+  // Closes on save and points at the new tribulation; a refusal keeps the input (ruling 228).
   const declare = async () => {
-    const r = await log({ type: "TribulationDeclared", tribulationId: Crypto.randomUUID(), title: title.trim(), criteria: criteria.trim(), deadline: endOfLocalDay(due) });
-    onResult(r.ok, r.ok ? `Declared: ${title.trim()}. The criteria are locked now; edits cost Qi after the first hour.` : r.message);
-    if (r.ok) {
-      setTitle("");
-      setCriteria("");
-      setOpen(false);
-    }
+    const tribulationId = Crypto.randomUUID();
+    const r = await log({ type: "TribulationDeclared", tribulationId, title: title.trim(), criteria: criteria.trim(), deadline: endOfLocalDay(due) });
+    if (!r.ok) return setError(r.message);
+    setError(null);
+    setTitle("");
+    setCriteria("");
+    setOpen(false);
+    onResult(true, "");
+    spotlight(tribulationId, `Declared: ${title.trim()}. The criteria are locked now; edits cost Qi after the first hour.`);
   };
   return (
     <Card title="Declare a tribulation">
@@ -177,6 +184,7 @@ function Declare({ onResult }: { onResult: Result }) {
       <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} />
       <Field label="Criteria: what exactly counts as passing" value={criteria} onChangeText={setCriteria} multiline maxLength={2000} />
       <DateField title="Deadline (at least 24 hours out, at most a year)" value={due} onChange={setDue} minDays={1} />
+      <Note text={error} error />
       <Row>
         <Button label="Declare" onPress={() => void declare()} disabled={!title.trim() || !criteria.trim()} />
         <Button label="Close" kind="ghost" onPress={() => setOpen(false)} />

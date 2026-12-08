@@ -35,27 +35,30 @@ export const SOUL_HEX: Record<SoulColor, string> = {
  * view and briefly highlighted, and the System says so in a short banner. A form calls `spotlight(id, message)`;
  * the item's <Spot id> does the rest when it renders.
  */
+/** `error`: a refusal, in red. `celebrate`: a small burst, for a stressful task conquered (ruling 226). */
+export type BannerStyle = { error?: boolean; celebrate?: boolean };
+
 interface SpotlightValue {
   target: { id: string; seq: number } | null;
-  spotlight: (id: string | null, message: string) => void;
+  spotlight: (id: string | null, message: string, style?: BannerStyle) => void;
 }
 
 const SpotlightCtx = createContext<SpotlightValue>({ target: null, spotlight: () => {} });
 
 export function SpotlightProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<SpotlightValue["target"]>(null);
-  const [message, setMessage] = useState<{ text: string; seq: number } | null>(null);
+  const [message, setMessage] = useState<{ text: string; seq: number; style: BannerStyle } | null>(null);
   const seq = useRef(0);
-  const spotlight = useCallback((id: string | null, text: string) => {
+  const spotlight = useCallback((id: string | null, text: string, style: BannerStyle = {}) => {
     seq.current += 1;
     if (id !== null) setTarget({ id, seq: seq.current });
-    setMessage({ text, seq: seq.current });
+    setMessage({ text, seq: seq.current, style });
   }, []);
   const value = useMemo(() => ({ target, spotlight }), [target, spotlight]);
   return (
     <SpotlightCtx.Provider value={value}>
       {children}
-      {message ? <SystemBanner key={message.seq} text={message.text} onDone={() => setMessage(null)} /> : null}
+      {message ? <SystemBanner key={message.seq} text={message.text} style={message.style} onDone={() => setMessage(null)} /> : null}
     </SpotlightCtx.Provider>
   );
 }
@@ -63,23 +66,27 @@ export function SpotlightProvider({ children }: { children: ReactNode }) {
 export const useSpotlight = () => useContext(SpotlightCtx).spotlight;
 
 /** The System's short confirmation, at the top of the screen for about 3 s; a tap closes it. */
-function SystemBanner({ text, onDone }: { text: string; onDone: () => void }) {
+function SystemBanner({ text, style, onDone }: { text: string; style: BannerStyle; onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const [fade] = useState(() => new Animated.Value(0));
+  const [pop] = useState(() => new Animated.Value(style.celebrate ? 0.85 : 1));
   useEffect(() => {
     const a = Animated.sequence([
-      Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
-      Animated.delay(2800),
+      Animated.parallel([
+        Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
+        Animated.spring(pop, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }),
+      ]),
+      Animated.delay(style.celebrate ? 3800 : 2800),
       Animated.timing(fade, { toValue: 0, duration: 300, useNativeDriver: true }),
     ]);
     a.start(({ finished }) => finished && onDone());
     return () => a.stop();
-  }, [fade, onDone]);
+  }, [fade, pop, onDone, style.celebrate]);
   return (
-    <Animated.View pointerEvents="box-none" style={[s.bannerWrap, { top: insets.top + 8, opacity: fade }]}>
-      <Pressable accessibilityRole="alert" onPress={onDone} style={s.banner}>
-        <Text style={s.bannerLabel}>System</Text>
-        <Text style={s.text}>{text}</Text>
+    <Animated.View pointerEvents="box-none" style={[s.bannerWrap, { top: insets.top + 8, opacity: fade, transform: [{ scale: pop }] }]}>
+      <Pressable accessibilityRole="alert" onPress={onDone} style={[s.banner, style.error && { borderColor: C.danger }, style.celebrate && s.bannerCelebrate]}>
+        <Text style={[s.bannerLabel, style.error && { color: C.danger }]}>{style.celebrate ? "✦ System ✦" : "System"}</Text>
+        <Text style={[s.text, style.error && { color: C.danger }]}>{text}</Text>
       </Pressable>
     </Animated.View>
   );
@@ -288,6 +295,7 @@ const s = StyleSheet.create({
   scroll: { padding: 16, gap: 14, maxWidth: 640, width: "100%", alignSelf: "center" },
   bannerWrap: { position: "absolute", left: 12, right: 12, alignItems: "center" },
   banner: { maxWidth: 616, width: "100%", backgroundColor: C.card, borderColor: C.gold, borderWidth: 1, borderRadius: 12, padding: 12, gap: 2 },
+  bannerCelebrate: { borderWidth: 2, shadowColor: C.gold, shadowOpacity: 0.8, shadowRadius: 12, elevation: 8 },
   bannerLabel: { color: C.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" },
   card: { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10 },
   cardHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

@@ -4,7 +4,7 @@ import * as Crypto from "expo-crypto";
 import { DAY, RULES_V1, demonCounts, localDay, newDemonPrompt, soulRollsLeft, type CultivatorState, type HeartDemon } from "@cultivation/rules";
 import { useAdvice } from "../lib/advisor";
 import { useStore } from "../lib/store";
-import { Button, C, Card, Chip, Field, Meter, Note, Row, SOUL_HEX, Screen, T, cap, relative } from "../lib/ui";
+import { Button, C, Card, Chip, Field, Meter, Note, Row, SOUL_HEX, Screen, Spot, T, cap, relative, useSpotlight } from "../lib/ui";
 
 const W = RULES_V1.soul.weakening;
 
@@ -40,7 +40,9 @@ export default function Soul() {
       <NewDemonPrompt />
 
       {demons.map(([id, d]) => (
-        <DemonCard key={id} demon={d} onTask={(taskId, label) => void logTask(taskId, label)} />
+        <Spot key={id} id={id}>
+          <DemonCard demon={d} onTask={(taskId, label) => void logTask(taskId, label)} />
+        </Spot>
       ))}
 
       <NewDemon nextAllowed={soul.lastDemonCreatedAt === null ? null : soul.lastDemonCreatedAt + RULES_V1.soul.newDemonCooldownDays * DAY} now={now} />
@@ -170,27 +172,34 @@ const splitTasks = (s: string) =>
     .map((name) => ({ taskId: Crypto.randomUUID(), name }));
 
 function NewDemon({ nextAllowed, now }: { nextAllowed: number | null; now: number }) {
-  const { log } = useStore();
+  const { state, log } = useStore();
+  const spotlight = useSpotlight();
+  // With no demon yet the form starts open: naming the first one mends the Broken soul.
+  const [open, setOpen] = useState(() => Object.keys(state.soul.demons).length === 0);
   const [name, setName] = useState("");
   const [positive, setPositive] = useState("");
   const [negative, setNegative] = useState("");
   const [error, setError] = useState<string | null>(null);
   const locked = nextAllowed !== null && now < nextAllowed;
+  if (!open) return <Button label="Identify a heart demon" kind="ghost" onPress={() => setOpen(true)} />;
 
+  // Closes on save and points at the new demon; a refusal keeps the input (ruling 228).
   const create = async () => {
+    const demonId = Crypto.randomUUID();
     const r = await log({
       type: "HeartDemonCreated",
-      demonId: Crypto.randomUUID(),
+      demonId,
       name: name.trim(),
       positiveTasks: splitTasks(positive),
       negativeTasks: splitTasks(negative),
     });
-    if (r.ok) {
-      setName("");
-      setPositive("");
-      setNegative("");
-    }
-    setError(r.ok ? null : r.message);
+    if (!r.ok) return setError(r.message);
+    setError(null);
+    setName("");
+    setPositive("");
+    setNegative("");
+    setOpen(false);
+    spotlight(demonId, `Heart demon "${name.trim()}" identified at 50% HP. Fight it with its tasks.`);
   };
 
   return (
@@ -201,7 +210,10 @@ function NewDemon({ nextAllowed, now }: { nextAllowed: number | null; now: numbe
       <Field label="Tasks that fight it (comma separated, at least one)" value={positive} onChangeText={setPositive} placeholder="Journal before bed, 10 min meditation" />
       <Field label="Habits that feed it (comma separated, optional)" value={negative} onChangeText={setNegative} placeholder="Phone in bed" />
       <Note text={error} error />
-      <Button label="Identify" onPress={() => void create()} disabled={locked || !name.trim() || splitTasks(positive).length === 0} />
+      <Row>
+        <Button label="Identify" onPress={() => void create()} disabled={locked || !name.trim() || splitTasks(positive).length === 0} />
+        <Button label="Close" kind="ghost" onPress={() => setOpen(false)} />
+      </Row>
     </Card>
   );
 }

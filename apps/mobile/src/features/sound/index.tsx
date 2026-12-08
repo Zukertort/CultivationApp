@@ -15,6 +15,12 @@ import { Button, Card, T } from "../../lib/ui";
 export const EVENT_SOUND: Partial<Record<GameEventType, SoundId>> = {
   MainTaskCompleted: "complete",
   MainTaskWorkedOn: "tap",
+  MainDateMoved: "tap",
+  MainTaskTimeSet: "tap",
+  MainDifficultyCalibrated: "tap",
+  MainDescriptionAdded: "tap",
+  MainQuestMemberAdded: "tap",
+  MainQuestCancelled: "loss",
   BodyActivityLogged: "complete",
   SoulTaskLogged: "complete",
   CompanionPetted: "tap",
@@ -57,6 +63,8 @@ export function LogSounds() {
     if (gotLegendary) return play("legendary");
     // The user's event, not the rolls the server-stand-in appended after it.
     const first = fresh.find((e) => EVENT_SOUND[e.type] !== undefined);
+    // A stressful task conquered plays the reward (ruling 226).
+    if (first?.type === "MainTaskCompleted" && state.main.tasks[first.taskId]?.stressful) return play("reward");
     if (first) play(EVENT_SOUND[first.type]!);
   }, [events, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;

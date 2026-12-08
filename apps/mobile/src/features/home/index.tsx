@@ -43,6 +43,7 @@ export function HomeScreen() {
         <T>{`Class: ${state.class.id ? cap(state.class.id) : "chosen when leaving Foundation"}`}</T>
         <T>{`Masteries: ${masteredCount(state)}`}</T>
         <PoseSummary />
+        <T>{`Stressful tasks conquered: ${state.main.stressfulConquered}`}</T>
         <T>{`Companion: ${cap(c.tier)}, ${Math.round(c.food)} of ${RULES_V1.tiers[c.tier].capacity} treats`}</T>
         <Row gap={8}>
           <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: SOUL_HEX[state.soul.color], borderWidth: 1, borderColor: C.border }} />
