@@ -4,11 +4,19 @@
  * dev panel; check:release fails if it reaches a release bundle. Ruling 17's
  * battery prompt stays in Settings in release.
  */
-import { useNotifications } from "../lib/notifications-context";
+import { useOptionalNotifications } from "../lib/notifications-context";
 import { Button, Card, Row, T, when } from "../lib/ui";
 
 export function DeliveryCheck() {
-  const { permission, deliveries, sendTest } = useNotifications();
+  const n = useOptionalNotifications();
+  if (!n) {
+    return (
+      <Card title="Delivery check">
+        <T muted>Alerts start after onboarding: finish it to test delivery.</T>
+      </Card>
+    );
+  }
+  const { permission, deliveries, sendTest } = n;
   return (
     <Card title="Delivery check">
       {permission === "unsupported" ? (
