@@ -468,6 +468,15 @@ export interface RulesConfig {
     /** The daily reminder's local time until the cultivator sets one, in minutes after midnight (ruling 128). */
     defaultReminderMinutes: number;
   };
+  /** The Cultivator Guidance box on Home (ruling 229): when each situation starts to show. */
+  guidance: {
+    /** An open tribulation due within this many hours. */
+    tribulationHours: number;
+    /** A demon within this many HP of the first weakening line (70), or a defeated one within this many of reviving. */
+    demonMarginHp: number;
+    /** The companion's food at or below this fraction of its meter. */
+    companionFraction: number;
+  };
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
@@ -530,6 +539,7 @@ export const RULES_V1: RulesConfig = Object.freeze({
   wings: { goldBonus: 1.0, qiBonus: 0.5 },
   potions: { legendaryShare: 0.5, gain: { bonus: 0.1, hours: 24, gold: { qi_condensation: 42, foundation_establishment: 42, core_formation: 46, nascent_soul: 46, spirit_realm: 46, void_god: 46, golden_god: 46, true_god: 46, sovereign: 46, immortal: 46 } }, legendary: { chanceBonus: 0.05 } },
   notifications: { maxPerDay: 3, horizonDays: 14, companionHungryFraction: 0.05, defaultReminderMinutes: 9 * 60 },
+  guidance: { tribulationHours: 72, demonMarginHp: 5, companionFraction: 0.05 },
   soul: {
     startHp: 50,
     maxHp: 100,

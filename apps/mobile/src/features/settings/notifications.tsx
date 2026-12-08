@@ -5,7 +5,8 @@ import { RULES_V1, type PushKind } from "@cultivation/rules";
 import { getMeta, setMeta, settle } from "../../lib/db";
 import { useNotifications } from "../../lib/notifications-context";
 import { useStore } from "../../lib/store";
-import { Button, Card, Field, Note, Row, T, clock, parseClock, relative, when } from "../../lib/ui";
+import { TimeField } from "../../lib/fields";
+import { Button, Card, Note, Row, T, clock, relative, when } from "../../lib/ui";
 
 const ALERT_LABEL: Record<PushKind, string> = {
   tribulation_deadline: "A tribulation deadline is close",
@@ -23,31 +24,26 @@ const ALERT_LABEL: Record<PushKind, string> = {
 
 const BATTERY_ASKED = "battery_prompt_answered";
 
-/** Alerts: coming pushes, the daily reminder, quiet hours and the delivery check. */
+/** Alerts: coming pushes, the daily reminder and quiet hours (times on the scroll wheel, ruling 234). The delivery check is in the dev panel (ruling 232). */
 export function NotificationSettings() {
   const { state, now, log } = useStore();
-  const { permission, plan, deliveries, sendTest } = useNotifications();
+  const { plan } = useNotifications();
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const reminder = state.prefs.reminderMinutes ?? RULES_V1.notifications.defaultReminderMinutes;
   const quiet = state.prefs.quiet;
-  const [reminderText, setReminderText] = useState(clock(reminder));
-  const [quietStart, setQuietStart] = useState(quiet ? clock(quiet.start) : "22:00");
-  const [quietEnd, setQuietEnd] = useState(quiet ? clock(quiet.end) : "07:00");
+  const [reminderAt, setReminderAt] = useState(reminder);
+  const [quietStart, setQuietStart] = useState(quiet ? quiet.start : 22 * 60);
+  const [quietEnd, setQuietEnd] = useState(quiet ? quiet.end : 7 * 60);
 
   const result = (ok: boolean, text: string) => setNote({ text, error: !ok });
 
   const setReminder = async () => {
-    const minutes = parseClock(reminderText);
-    if (minutes === null) return result(false, "Use HH:MM, e.g. 09:00.");
-    const r = await log({ type: "DailyReminderSet", minutes });
-    result(r.ok, r.ok ? `The daily reminder is at ${clock(minutes)} on days with nothing urgent.` : r.message);
+    const r = await log({ type: "DailyReminderSet", minutes: reminderAt });
+    result(r.ok, r.ok ? `The daily reminder is at ${clock(reminderAt)} on days with nothing urgent.` : r.message);
   };
   const setQuiet = async (on: boolean) => {
-    const start = parseClock(quietStart);
-    const end = parseClock(quietEnd);
-    if (on && (start === null || end === null)) return result(false, "Use HH:MM for both ends.");
-    const r = await log({ type: "QuietHoursSet", quiet: on ? { start: start!, end: end! } : null });
-    result(r.ok, r.ok ? (on ? `Quiet from ${quietStart} to ${quietEnd}: alerts move to just before.` : "Quiet hours off.") : r.message);
+    const r = await log({ type: "QuietHoursSet", quiet: on ? { start: quietStart, end: quietEnd } : null });
+    result(r.ok, r.ok ? (on ? `Quiet from ${clock(quietStart)} to ${clock(quietEnd)}: alerts move to just before.` : "Quiet hours off.") : r.message);
   };
 
   return (
@@ -70,14 +66,14 @@ export function NotificationSettings() {
 
       <Card title="Daily reminder">
         <T muted>On a day with nothing urgent, one push at this local time. Now {clock(reminder)}.</T>
-        <Field label="Time (HH:MM)" value={reminderText} onChangeText={setReminderText} keyboardType="numbers-and-punctuation" maxLength={5} />
+        <TimeField title="Time" value={reminderAt} onChange={setReminderAt} />
         <Button label="Set the reminder time" onPress={() => void setReminder()} />
       </Card>
 
       <Card title="Quiet hours">
         <T muted>{quiet ? `On: ${clock(quiet.start)} to ${clock(quiet.end)}.` : "Off."} An alert inside them is sent just before they start, never dropped.</T>
-        <Field label="From (HH:MM)" value={quietStart} onChangeText={setQuietStart} keyboardType="numbers-and-punctuation" maxLength={5} />
-        <Field label="To (HH:MM)" value={quietEnd} onChangeText={setQuietEnd} keyboardType="numbers-and-punctuation" maxLength={5} />
+        <TimeField title="From" value={quietStart} onChange={setQuietStart} />
+        <TimeField title="To" value={quietEnd} onChange={setQuietEnd} />
         <Row>
           <Button label="Set quiet hours" onPress={() => void setQuiet(true)} />
           {quiet ? <Button label="Turn off" kind="ghost" onPress={() => void setQuiet(false)} /> : null}
@@ -86,26 +82,6 @@ export function NotificationSettings() {
 
       <Note text={note?.text ?? null} error={note?.error} />
 
-      <Card title="Delivery check">
-        {permission === "unsupported" ? (
-          <T muted>The web build lists coming pushes but can&apos;t schedule notifications.</T>
-        ) : (
-          <>
-            <T muted>Permission: {permission}.</T>
-            <Row>
-              <Button label="Test in 1 min" kind="ghost" onPress={() => void sendTest(1)} disabled={permission !== "granted"} />
-              <Button label="Test in 10 min" kind="ghost" onPress={() => void sendTest(10)} disabled={permission !== "granted"} />
-            </Row>
-            <T muted>Lock the phone after scheduling a test to see how late the OS delivers it (late = shown − scheduled):</T>
-            {deliveries.length === 0 ? <T muted>No deliveries recorded yet.</T> : null}
-            {deliveries.map((d) => (
-              <T key={d.id} muted>
-                {d.kind} · scheduled {when(d.scheduledFor)} · late {formatDelay(d.deliveredAt - d.scheduledFor)}
-              </T>
-            ))}
-          </>
-        )}
-      </Card>
     </>
   );
 }
@@ -136,9 +112,4 @@ function BatteryPrompt() {
       <T muted>Without it the app works; alerts may just be late.</T>
     </Card>
   );
-}
-
-function formatDelay(ms: number): string {
-  const s = Math.round(ms / 1000);
-  return Math.abs(s) < 120 ? `${s} s` : `${Math.round(s / 60)} min`;
 }

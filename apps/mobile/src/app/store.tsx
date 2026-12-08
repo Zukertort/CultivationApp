@@ -15,6 +15,7 @@ import { now as clockNow } from "../lib/clock";
 import { Icon } from "../lib/icons";
 import { useStore, type EventInput } from "../lib/store";
 import { WearablesSection } from "../features/wearables";
+import { OathPanel } from "../lib/oath";
 import { Button, C, Card, Chip, Field, Meter, Note, Row, Screen, Segmented, T, when, wholeNumber, words } from "../lib/ui";
 
 const SLOTS: readonly GearSlot[] = ["armor", "weapon"];
@@ -249,23 +250,23 @@ function Services({ days, setDays, act }: { days: string; setDays: (d: string) =
   );
 }
 
-/** Closed-door cultivation (rulings 70, 173): free, capped like before, and entered with an oath; available while dead. */
+/** Closed-door cultivation (rulings 70, 173, 231): free, capped like before, and entered by swearing the oath with one button; available while dead. */
 function ClosedDoor({ act }: { act: (input: EventInput, ok: string) => Promise<void> }) {
   const { state, now } = useStore();
   const r = RULES_V1.rest;
   const [days, setDays] = useState("3");
-  const [sworn, setSworn] = useState(false);
   const n = wholeNumber(days) ?? 0;
   if (state.rest !== null && now < state.rest.end) return null;
   return (
     <Card title="Closed-door cultivation">
       <T muted>{`For illness or burnout: free, at most ${r.closedDoorMaxDays} days at a time and ${r.closedDoorMaxDaysPerWindow} in any ${r.closedDoorWindowDays}. Open tribulation deadlines move back by the time inside. Starting it within 3 days of a vacation's end is noted in the integrity log.`}</T>
       <Field label="Days" value={days} onChangeText={setDays} keyboardType="number-pad" maxLength={2} />
-      <Chip label={`${sworn ? "[x]" : "[ ]"} ${CLOSED_DOOR_OATH}`} on={sworn} onPress={() => setSworn(!sworn)} />
-      <Button
-        label={n >= 1 ? `Enter for ${n} days` : "Enter closed-door cultivation"}
-        disabled={!sworn || n < 1 || n > r.closedDoorMaxDays}
-        onPress={() => void act({ type: "RestStarted", kind: "closed_door", until: now + n * DAY, oath: CLOSED_DOOR_OATH }, `In closed-door cultivation for ${n} days.`)}
+      <OathPanel
+        title="The closed-door oath"
+        oath={CLOSED_DOOR_OATH}
+        label={n >= 1 ? `I swear it: enter for ${n} days` : "I swear it"}
+        disabled={n < 1 || n > r.closedDoorMaxDays}
+        onSwear={() => void act({ type: "RestStarted", kind: "closed_door", until: now + n * DAY, oath: CLOSED_DOOR_OATH }, `In closed-door cultivation for ${n} days.`)}
       />
     </Card>
   );

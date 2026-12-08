@@ -9,7 +9,7 @@
  * decides what may leave the phone, and Soul content stays opt-in.
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { REALM_TRIBULATION_PURPOSE, TRIBULATION_TASKS_NOTE, type Realm, type SoulColor } from "@cultivation/rules";
+import { REALM_TRIBULATION_PURPOSE, TRIBULATION_TASKS_NOTE, type GuidanceSituation, type Realm, type SoulColor } from "@cultivation/rules";
 
 export interface Suggestion {
   title: string;
@@ -56,7 +56,50 @@ export interface Advisor {
   tribulationGuidance(realm: Realm): Promise<TribulationGuidance | null>;
   /** Before a claim's oath: the optional review (ruling 69). */
   reviewClaim(input: ClaimReviewInput): Promise<ClaimReview>;
+  /**
+   * The Cultivator Guidance box (ruling 229): one first-person line per situation, in the same order. With none, the
+   * one default line. Situations carry no Soul content beyond a demon's name.
+   */
+  guidance(situations: GuidanceSituation[]): Promise<string[]>;
 }
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const clock = (at: number) => {
+  const d = new Date(at);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+/** The ruling's fixed lines, in the avatar's voice. */
+export function guidanceLine(g: GuidanceSituation): string {
+  switch (g.kind) {
+    case "tribulation_near":
+      return `My tribulation '${g.title}' is near. I must be ready to conquer it!`;
+    case "gear_breaking":
+      return "My equipment is almost broken; I should repair it before it's lost.";
+    case "no_demon":
+      return "My soul is broken. I should name my first heart demon to start mending it.";
+    case "demon_rising":
+      return `My heart demon '${g.name}' is growing stronger. I should face it soon.`;
+    case "companion_hungry":
+      return `My ${cap(g.tier)} is hungry. I should train today.`;
+    case "claim_ready":
+      return `I have the Qi to complete '${g.title}'. Time to break through.`;
+    case "no_tribulations":
+      return "I need to set my next tribulations. If I'm not sure what to aim for, a quest to explore could help me decide.";
+    case "no_tasks":
+      return "I should set myself a task or quest to prepare for my tribulations.";
+    case "paths_undecided":
+      return "I haven't chosen my paths yet. I should explore until I know what to pursue.";
+    case "stale_task":
+      return `I've completed "${g.name}" too many times; it pays ${Math.round(g.multiplier * 100)}% now. A harder version ("${g.name} II") starts fresh.`;
+    case "armor_care":
+      return "My armor is getting damaged; I should take care of it.";
+    case "timed_task":
+      return `I have '${g.name}' at ${clock(g.at)}.`;
+  }
+}
+
+export const GUIDANCE_DEFAULT = "My path is clear. Today I cultivate.";
 
 /** The static default: fixed text and no review. */
 export const STATIC_ADVISOR: Advisor = {
@@ -75,6 +118,7 @@ export const STATIC_ADVISOR: Advisor = {
     return { purpose: p.purpose, good: [...p.good], bad: [...p.bad], note: TRIBULATION_TASKS_NOTE, ...(p.selfCheck ? { selfCheck: p.selfCheck } : {}) };
   },
   reviewClaim: async () => ({ marker: "skipped", notes: [] }),
+  guidance: async (situations) => (situations.length ? situations.map(guidanceLine) : [GUIDANCE_DEFAULT]),
 };
 
 const AdvisorContext = createContext<Advisor>(STATIC_ADVISOR);

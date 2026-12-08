@@ -16,6 +16,7 @@ import { useJourney } from "../lib/journey";
 import { useStore } from "../lib/store";
 import { Button, C, Card, Note, Row, T, when } from "../lib/ui";
 import { AvatarPreviewButton } from "./avatar-preview";
+import { DeliveryCheck } from "./delivery-check";
 import { saveOffset } from "./loader";
 import { useDev } from "./context";
 
@@ -115,6 +116,7 @@ export function DevPanel() {
               error={dev.lastLoad.problems.length > 0}
             />
           ) : null}
+          <DeliveryCheck />
           <Card title={`Admin mode: ${dev.admin ? "on" : "off"}`}>
             <T muted>Off is normal play. On shows admin controls that write events no player should (the realm override, ruling 84). Never in release builds.</T>
             <Button label={dev.admin ? "Turn admin mode off" : "Turn admin mode on"} kind={dev.admin ? "primary" : "ghost"} onPress={() => dev.setAdmin(!dev.admin)} />

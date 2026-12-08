@@ -9,7 +9,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import type { Effort } from "@cultivation/schema";
 import { now } from "./clock";
-import { C, Field, T } from "./ui";
+import { C, Field, T, clock, parseClock } from "./ui";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -111,7 +111,7 @@ export function DateField({
 }
 
 /** "HH:MM" from minutes after midnight. */
-export const clockText = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+export const clockText = clock;
 
 /**
  * A time of day on the scroll-wheel (spinner) picker (ruling 234): every time field in the app. The web build takes
@@ -141,8 +141,8 @@ export function TimeField({ title, value, onChange, onClear, hint }: { title: st
               value={text}
               onChangeText={(t) => {
                 setText(t);
-                const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim());
-                if (m && Number(m[1]) < 24 && Number(m[2]) < 60) onChange(Number(m[1]) * 60 + Number(m[2]));
+                const minutes = parseClock(t);
+                if (minutes !== null) onChange(minutes);
               }}
               maxLength={5}
             />
