@@ -18,6 +18,7 @@ const ALERT_LABEL: Record<PushKind, string> = {
   armor_at_risk: "Worn armor a failure would break, 72 hours before a deadline",
   gear_breaking: "The worn armor reaches 95% damage",
   daily_reminder: "Daily reminder to check the to-do list",
+  task_time: "A task's time (you set it; outside the daily limit)",
 };
 
 const BATTERY_ASKED = "battery_prompt_answered";
@@ -56,7 +57,7 @@ export function NotificationSettings() {
       <Card title="Coming pushes">
         {plan.length === 0 ? <T muted>Nothing close in the next two weeks.</T> : null}
         {plan.map((a) => (
-          <Row key={`${a.kind}-${a.demonId ?? a.questId ?? a.tribulationId ?? ""}-${a.at}`}>
+          <Row key={`${a.kind}-${a.demonId ?? a.questId ?? a.tribulationId ?? a.taskId ?? ""}-${a.at}`}>
             <T>{ALERT_LABEL[a.kind]}</T>
             <T muted>
               {when(a.at)} · {relative(a.at, now)}

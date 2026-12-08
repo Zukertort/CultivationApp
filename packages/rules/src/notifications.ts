@@ -7,7 +7,7 @@
 import { RULES_V1, type RulesConfig } from "./config.js";
 import { companionAlertAt, demonAlerts, type CultivatorState, type DemonAlertKind } from "./engine.js";
 import { armorRiskAlerts, gearAlerts } from "./gear-alerts.js";
-import { questDeadlineAlerts } from "./main.js";
+import { questDeadlineAlerts, taskTimeAlerts } from "./main.js";
 import { tribulationDeadlineAlerts } from "./tribulation.js";
 import { DAY, MINUTE, localDay } from "./time.js";
 
@@ -21,7 +21,8 @@ export type PushKind =
   | "companion_hungry"
   | "armor_at_risk"
   | "gear_breaking"
-  | "daily_reminder";
+  | "daily_reminder"
+  | "task_time";
 
 export interface PushAlert {
   kind: PushKind;
@@ -29,6 +30,8 @@ export interface PushAlert {
   demonId?: string;
   questId?: string;
   tribulationId?: string;
+  /** A timed task's notification (ruling 225). */
+  taskId?: string;
   /** The worn armor within 5% of breaking, or at risk before a deadline. */
   itemId?: string;
   /** Hours left before a quest or tribulation deadline. */
@@ -49,6 +52,7 @@ const PRIORITY: readonly PushKind[] = [
   "armor_at_risk",
   "gear_breaking",
   "daily_reminder",
+  "task_time",
 ];
 
 /** What still pushes during a rest: tribulation deadlines keep running on vacation; closed-door rest mutes everything. */
@@ -144,6 +148,11 @@ export function pushAlertPlan(state: CultivatorState, now: number, rules: RulesC
     const at = dayStart(day, tz) + minutes * MINUTE;
     if (at < now || at > until || (rest && at < rest.end)) continue;
     plan.push(outOfQuiet({ kind: "daily_reminder", at }, quiet, tz, now));
+  }
+  // Timed tasks (ruling 225): opted in by setting a time, outside the daily cap and the reminder's count; quiet hours apply, rest mutes them.
+  for (const a of taskTimeAlerts(state, now, until, rules)) {
+    if (rest && a.at < rest.end) continue;
+    plan.push(outOfQuiet({ kind: "task_time", at: a.at, taskId: a.taskId }, quiet, tz, now));
   }
   return plan.sort((a, b) => a.at - b.at);
 }

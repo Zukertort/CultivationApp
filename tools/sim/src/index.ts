@@ -26,6 +26,7 @@ import { runScalingScenarios } from "./scaling.js";
 import { runLegendaryScenarios } from "./legendary.js";
 import { runSoulCadenceScenarios } from "./soulcadence.js";
 import { runRouletteScenarios } from "./roulette.js";
+import { runDateMoveScenarios } from "./datemove.js";
 
 const T0 = Date.UTC(2026, 10, 2, 3); // Monday 00:00 in Buenos Aires
 const TRAINING_HOUR = 19 * 60 * 60 * 1000;
@@ -148,5 +149,6 @@ runLegendaryScenarios(outDir);
 runSoulCadenceScenarios(outDir);
 // 10. Roulette income against physical practice, across gold prizes (MVP item 6).
 runRouletteScenarios(outDir);
+runDateMoveScenarios(outDir);
 
 console.log(`\nCSV written to ${outDir}`);

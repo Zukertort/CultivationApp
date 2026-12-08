@@ -1109,3 +1109,152 @@ describe("quests preparing a tribulation (ruling 132)", () => {
     expect(code(() => replay([...base, prep("nope")]))).toBe("unknown_tribulation");
   });
 });
+
+describe("v1.x patch: date moves (ruling 221)", () => {
+  const fee = (difficulty: Difficulty, effort: Effort) => goldForPoints(workPoints(difficulty, effort, RULES_V1), RULES_V1) * RULES_V1.main.dateMove.goldShare;
+  const base = () => replay([created, interview(), once("t", T0, T0 + 5 * DAY)]);
+  const move = (item: "task" | "quest", itemId: string, at: number, deadline: number) => ev("MainDateMoved", at, { item, itemId, deadline });
+
+  it("is free within the first hour, then charges a share of the task's gold", () => {
+    const s = { ...base(), gold: 10 };
+    const free = applyEvent(s, move("task", "t", T0 + 30 * 60 * 1000, T0 + 6 * DAY));
+    expect(free.gold).toBe(10);
+    expect(free.main.tasks.t!.due!.deadline).toBe(T0 + 6 * DAY);
+    const paid = applyEvent(free, move("task", "t", T0 + 2 * H, T0 + 7 * DAY));
+    expect(paid.gold).toBeCloseTo(10 - fee("mid", "session"));
+    expect(fee("mid", "session")).toBeGreaterThan(0);
+    // Under the extension price and a small share of what the task pays.
+    expect(fee("mid", "session")).toBeLessThan(Math.max(RULES_V1.main.extension.minPrice, goldForPoints(workPoints("mid", "session"))));
+  });
+
+  it("rejects past dates, dates over a year out, the same date, and moves without the gold", () => {
+    const s = { ...base(), gold: 10 };
+    expect(code(() => applyEvent(s, move("task", "t", T0 + 2 * H, T0 + H)))).toBe("deadline_in_past");
+    expect(code(() => applyEvent(s, move("task", "t", T0 + 2 * H, T0 + 400 * DAY)))).toBe("deadline_too_far");
+    expect(code(() => applyEvent(s, move("task", "t", T0 + 2 * H, T0 + 5 * DAY)))).toBe("same_date");
+    expect(code(() => applyEvent({ ...s, gold: 0 }, move("task", "t", T0 + 2 * H, T0 + 6 * DAY)))).toBe("insufficient_gold");
+  });
+
+  it("keeps members within the quest's deadline, the quest after its members, and adds a member's own date", () => {
+    let s = replay([created, interview(), quest("q", T0, T0 + 10 * DAY, [["a", "mid", "session"], ["b", "mid", "session"]])]);
+    s = { ...s, gold: 50 };
+    expect(code(() => applyEvent(s, move("task", "a", T0 + 2 * H, T0 + 11 * DAY)))).toBe("milestone_after_quest");
+    s = applyEvent(s, move("task", "a", T0 + 2 * H, T0 + 4 * DAY));
+    expect(s.main.tasks.a!.due!.deadline).toBe(T0 + 4 * DAY);
+    expect(code(() => applyEvent(s, move("quest", "q", T0 + 3 * H, T0 + 3 * DAY)))).toBe("quest_before_milestone");
+    const before = s.gold;
+    s = applyEvent(s, move("quest", "q", T0 + 3 * H, T0 + 12 * DAY));
+    expect(s.main.quests.q!.due.deadline).toBe(T0 + 12 * DAY);
+    // The quest's fee is on its unfinished members' gold.
+    expect(before - s.gold).toBeCloseTo(2 * fee("mid", "session"));
+  });
+
+  it("flags the third paid move of one item within 30 days, not free ones", () => {
+    let s = { ...base(), gold: 50 };
+    s = applyEvent(s, move("task", "t", T0 + 10 * 60 * 1000, T0 + 6 * DAY));
+    for (let i = 0; i < 3; i++) s = applyEvent(s, move("task", "t", T0 + (2 + i) * H, T0 + (7 + i) * DAY));
+    expect(ruleFlags(s).map((f) => f.code)).toEqual(["date_churn"]);
+  });
+
+  it("expired tasks take the extension, not a move; recurring tasks have no date", () => {
+    const s = advanceTo({ ...base(), gold: 50 }, T0 + 5 * DAY + H);
+    expect(code(() => applyEvent(s, move("task", "t", T0 + 5 * DAY + H, T0 + 8 * DAY)))).toBe("task_expired");
+    const r = replay([created, interview(), recurring("r", T0, 1, "day")]);
+    expect(code(() => applyEvent({ ...r, gold: 50 }, move("task", "r", T0 + 2 * H, T0 + 8 * DAY)))).toBe("date_move_recurring");
+  });
+});
+
+describe("v1.x patch: calibration, quest cancel, descriptions, members, stressful (rulings 222-227)", () => {
+  it("calibrates only after a completion; the payout stays and the next completion pays the new rating, decay continuing", () => {
+    let s = replay([created, interview(), once("t", T0, T0 + 5 * DAY, "mid", "session", "Essay")]);
+    expect(code(() => applyEvent(s, ev("MainDifficultyCalibrated", T0 + H, { taskId: "t", difficulty: "hard" })))).toBe("calibrate_after_completion");
+    s = applyEvent(s, complete("t", T0 + H));
+    const paid = s.gold;
+    const midGold = s.main.earned.gold;
+    s = applyEvent(s, ev("MainDifficultyCalibrated", T0 + 2 * H, { taskId: "t", difficulty: "hard" }));
+    expect(s.gold).toBe(paid);
+    expect(code(() => applyEvent(s, ev("MainDifficultyCalibrated", T0 + 3 * H, { taskId: "t", difficulty: "easy" })))).toBe("already_calibrated");
+    // "Do again" at the old rating is a new version; at the corrected one it shares the name and its decay age.
+    expect(code(() => applyEvent(s, once("t2", T0 + DAY, T0 + 5 * DAY, "mid", "session", "Essay")))).toBe("difficulty_needs_new_version");
+    s = applyEvent(s, once("t2", T0 + DAY, T0 + 5 * DAY, "hard", "session", "Essay"));
+    s = applyEvent(s, complete("t2", T0 + DAY + H));
+    expect((s.main.earned.gold - midGold) / midGold).toBeCloseTo(workPoints("hard", "session") / workPoints("mid", "session"));
+    expect(s.main.lineages.essay!.firstCompletedAt).toBe(T0 + H);
+  });
+
+  it("a recurring task's next occurrences pay the corrected rating", () => {
+    let s = replay([created, interview(), recurring("r", T0, 1, "day", { difficulty: "easy" })]);
+    s = applyEvent(s, complete("r", T0 + H));
+    const first = s.main.earned.gold;
+    s = applyEvent(s, ev("MainDifficultyCalibrated", T0 + 2 * H, { taskId: "r", difficulty: "hard" }));
+    s = applyEvent(s, complete("r", T0 + DAY + H));
+    expect((s.main.earned.gold - first) / first).toBeCloseTo(RULES_V1.main.difficultyPoints.hard / RULES_V1.main.difficultyPoints.easy);
+  });
+
+  it("cancels a whole quest: no roll, paid stages kept, members cancelled", () => {
+    let s = replay([created, interview(), quest("q", T0, T0 + 10 * DAY, [["a", "hard", "day"], ["b", "hard", "day"], ["c", "hard", "day"]])]);
+    s = applyEvent(s, complete("a", T0 + H));
+    const bonus = s.main.quests.q!.bonusQi;
+    const qi = s.qi;
+    s = applyEvent(s, ev("MainQuestCancelled", T0 + 2 * H, { questId: "q" }));
+    expect(mainQuestStatus(s, "q")).toBe("cancelled");
+    expect(s.main.quests.q!.bonusQi).toBe(bonus);
+    expect(s.qi).toBe(qi);
+    expect(mainTaskStatus(s, "b")).toBe("cancelled");
+    expect(pendingQuestRolls(s)).toEqual([]);
+    expect(code(() => applyEvent(s, complete("b", T0 + 3 * H)))).toBe("task_cancelled");
+    expect(code(() => applyEvent(s, ev("MainQuestCancelled", T0 + 3 * H, { questId: "q" })))).toBe("quest_cancelled");
+  });
+
+  it("adds a description once when created without one", () => {
+    let s = replay([created, interview(), once("t", T0, T0 + 5 * DAY)]);
+    s = applyEvent(s, ev("MainDescriptionAdded", T0 + H, { item: "task", itemId: "t", description: "Chapter 3 exercises" }));
+    expect(s.main.tasks.t!.description).toBe("Chapter 3 exercises");
+    expect(code(() => applyEvent(s, ev("MainDescriptionAdded", T0 + 2 * H, { item: "task", itemId: "t", description: "changed" })))).toBe("description_locked");
+  });
+
+  it("adds members to an open quest within its deadline, never a recurring one or a duplicate name", () => {
+    let s = replay([created, interview(), quest("q", T0, T0 + 10 * DAY, [["a", "mid", "session"], ["b", "mid", "session"]])]);
+    const member = (taskId: string, extra: object = {}) => ev("MainQuestMemberAdded", T0 + H, { questId: "q", task: { taskId, name: taskId, difficulty: "mid", effort: "session", ...extra } });
+    s = applyEvent(s, member("c", { deadline: T0 + 3 * DAY }));
+    expect(s.main.quests.q!.taskIds).toEqual(["a", "b", "c"]);
+    expect(code(() => applyEvent(s, member("d", { deadline: T0 + 11 * DAY })))).toBe("milestone_after_quest");
+    expect(code(() => applyEvent(s, member("a2", { name: "a" })))).toBe("name_in_use");
+    expect(code(() => applyEvent(s, member("e", { time: { minutes: 600, weekday: 2 } })))).toBe("time_day_mismatch");
+  });
+
+  it("tallies stressful completions", () => {
+    let s = replay([created, interview(), ev("MainTaskDefined", T0, { taskId: "s", name: "Call the bank", difficulty: "easy", effort: "quick", stressful: true, schedule: { kind: "once", deadline: T0 + DAY } })]);
+    s = applyEvent(s, complete("s", T0 + H));
+    expect(s.main.stressfulConquered).toBe(1);
+  });
+});
+
+describe("v1.x patch: timed tasks (ruling 225)", () => {
+  const timed = (taskId: string, schedule: object, time: object) =>
+    ev("MainTaskDefined", T0, { taskId, name: taskId, difficulty: "mid", effort: "session", schedule, time } as never);
+
+  it("pushes a one-time task on its date, outside the daily cap, moved out of quiet hours and muted during rest", () => {
+    let s = replay([created, interview(), timed("meet", { kind: "once", deadline: T0 + 2 * DAY + 23 * H }, { minutes: 17 * 60 })]);
+    const at = T0 + 2 * DAY + 17 * H;
+    expect(pushAlertPlan(s, T0).filter((a) => a.kind === "task_time")).toEqual([{ kind: "task_time", at, taskId: "meet" }]);
+    // Changing the time is free and needs no date move.
+    s = applyEvent(s, ev("MainTaskTimeSet", T0 + H, { taskId: "meet", time: { minutes: 16 * 60 } }));
+    expect(pushAlertPlan(s, T0 + H).find((a) => a.kind === "task_time")!.at).toBe(at - H);
+    s = applyEvent(s, ev("QuietHoursSet", T0 + 2 * H, { quiet: { start: 15 * 60, end: 18 * 60 } }));
+    expect(pushAlertPlan(s, T0 + 2 * H).find((a) => a.kind === "task_time")).toMatchObject({ at: T0 + 2 * DAY + 15 * H - 60_000, movedForQuiet: true });
+    const resting = applyEvent(s, ev("RestStarted", T0 + 3 * H, { kind: "closed_door", until: T0 + 5 * DAY, oath: CLOSED_DOOR_OATH }));
+    expect(pushAlertPlan(resting, T0 + 3 * H).some((a) => a.kind === "task_time")).toBe(false);
+  });
+
+  it("daily tasks push daily; weekly ones only with a weekday; a done period skips", () => {
+    let s = replay([created, interview(), timed("d", { kind: "recurring", count: 1, per: "day" }, { minutes: 8 * 60 }), timed("w", { kind: "recurring", count: 1, per: "week" }, { minutes: 9 * 60, weekday: 3 }), timed("w2", { kind: "recurring", count: 1, per: "week" }, { minutes: 9 * 60 })]);
+    const plan = pushAlertPlan(s, T0).filter((a) => a.kind === "task_time");
+    expect(plan.filter((a) => a.taskId === "d").length).toBe(RULES_V1.notifications.horizonDays);
+    // Day 2 (Wednesday) and every 7 days after.
+    expect(plan.filter((a) => a.taskId === "w").map((a) => (a.at - T0 - 9 * H) / DAY).slice(0, 2)).toEqual([2, 9]);
+    expect(plan.some((a) => a.taskId === "w2")).toBe(false);
+    s = applyEvent(s, complete("d", T0 + 7 * H));
+    expect(pushAlertPlan(s, T0 + 7 * H).filter((a) => a.taskId === "d")[0]!.at).toBe(T0 + DAY + 8 * H);
+  });
+});

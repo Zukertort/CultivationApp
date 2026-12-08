@@ -73,11 +73,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (permission !== "granted") return;
     // Rescheduling cancels everything first, so skip it when nothing changed.
-    const key = JSON.stringify(plan) + state.companion.tier;
+    const names = Object.fromEntries(plan.filter((a) => a.taskId).map((a) => [a.taskId!, state.main.tasks[a.taskId!]?.name ?? ""]));
+    const key = JSON.stringify(plan) + state.companion.tier + JSON.stringify(names);
     if (key === lastScheduled.current) return;
     lastScheduled.current = key;
-    void schedulePlan(plan, state.companion.tier, dbTag(db));
-  }, [db, permission, plan, state.companion.tier]);
+    void schedulePlan(plan, state.companion.tier, dbTag(db), names);
+  }, [db, permission, plan, state.companion.tier, state.main.tasks]);
 
   const sendTest = useCallback((minutes: number) => scheduleTest(minutes), []);
 

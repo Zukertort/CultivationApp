@@ -79,7 +79,7 @@ export async function setupNotifications(): Promise<PermissionState> {
  * Notification text. Lock screens are visible to others, so demon names never
  * appear here (the doc keeps soul details opt-in).
  */
-export function alertText(a: PushAlert, companionTier: string): { title: string; body: string } {
+export function alertText(a: PushAlert, companionTier: string, taskName?: string): { title: string; body: string } {
   switch (a.kind) {
     case "tribulation_deadline":
       return {
@@ -104,6 +104,9 @@ export function alertText(a: PushAlert, companionTier: string): { title: string;
       return { title: "My armor would break on a failure", body: "A tribulation is due within 72 hours. Repair the armor or wear another." };
     case "daily_reminder":
       return { title: "Time to cultivate", body: "Nothing urgent today. A look at my to-do list keeps the path moving." };
+    case "task_time":
+      // The cultivator opted in by setting the time (ruling 225); Main task names only, never a demon's.
+      return { title: taskName ? `It's time: ${taskName}` : "A task's time has come", body: "The time I set for this task." };
   }
 }
 
@@ -111,7 +114,7 @@ export function alertText(a: PushAlert, companionTier: string): { title: string;
 export const dbTag = (db: SQLiteDatabase) => db.databasePath.split(/[\\/]/).pop() ?? "";
 
 /** Replace the scheduled plan notifications with the given plan (test notifications are kept). */
-export async function schedulePlan(plan: readonly PushAlert[], companionTier: string, db: string): Promise<void> {
+export async function schedulePlan(plan: readonly PushAlert[], companionTier: string, db: string, taskNames: Readonly<Record<string, string>> = {}): Promise<void> {
   if (!notificationsSupported) return;
   for (const n of await Notifications.getAllScheduledNotificationsAsync()) {
     if (n.content.data?.kind !== "test") await Notifications.cancelScheduledNotificationAsync(n.identifier);
@@ -121,7 +124,7 @@ export async function schedulePlan(plan: readonly PushAlert[], companionTier: st
   for (const a of plan) {
     await Notifications.scheduleNotificationAsync({
       content: {
-        ...alertText(a, companionTier),
+        ...alertText(a, companionTier, a.taskId ? taskNames[a.taskId] : undefined),
         data: { kind: a.kind, scheduledFor: a.at, firesAt: a.at - offset, db },
         ...(GEAR_KINDS.includes(a.kind) ? { categoryIdentifier: GEAR_CATEGORY } : {}),
       },
