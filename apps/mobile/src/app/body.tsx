@@ -3,23 +3,16 @@ import * as Crypto from "expo-crypto";
 import { RULES_V1 } from "@cultivation/rules";
 import type { BodyActivityKind } from "@cultivation/schema";
 import { GoldenTicketsCard } from "../features/roulette";
+import { NewSkillCard, PoseCard, SkillsCard } from "../features/skills";
 import { useStore, type LogResult } from "../lib/store";
-import { Button, Card, Field, Meter, Note, Row, Screen, Segmented, T, cap } from "../lib/ui";
+import { Button, Card, Field, Meter, Note, Row, Screen, Segmented, Spot, T, cap, useSpotlight } from "../lib/ui";
 
 export default function Body() {
   const { state, log } = useStore();
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<BodyActivityKind>("routine");
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const c = state.companion;
   const capacity = RULES_V1.tiers[c.tier].capacity;
   const activities = Object.entries(state.activities);
-
-  const define = async () => {
-    const r = await log({ type: "BodyActivityDefined", activityId: Crypto.randomUUID(), name: name.trim(), kind });
-    if (r.ok) setName("");
-    setNote(r.ok ? { text: `Defined ${name.trim()}.`, error: false } : { text: r.message, error: true });
-  };
 
   const logActivity = async (activityId: string, label: string) => {
     const r = await log({ type: "BodyActivityLogged", activityId });
@@ -40,28 +33,63 @@ export default function Body() {
       <Card title="Log training">
         {activities.length === 0 ? <T muted>Define an exercise or a routine below first.</T> : null}
         {activities.map(([id, a]) => (
-          <Row key={id}>
-            <Button label={`Log ${a.name}`} onPress={() => void logActivity(id, a.name)} />
-            <T muted>{a.kind}</T>
-          </Row>
+          <Spot key={id} id={id}>
+            <Row>
+              <Button label={`Log ${a.name}`} onPress={() => void logActivity(id, a.name)} />
+              <T muted>{a.kind}</T>
+            </Row>
+          </Spot>
         ))}
         <Note text={note?.text ?? null} error={note?.error} />
       </Card>
 
-      <Card title="New exercise or routine">
-        <T muted>Exercises give 10 treats; routines 200 (at most 2 count per day). To make one harder, define a new version, e.g. &quot;BJJ II&quot;.</T>
-        <Segmented
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: "routine", label: "Routine" },
-            { value: "exercise", label: "Exercise" },
-          ]}
-        />
-        <Field label="Name" value={name} onChangeText={setName} maxLength={80} placeholder="BJJ class" />
-        <Button label="Define" onPress={() => void define()} disabled={!name.trim()} />
-      </Card>
+      <NewActivityCard />
+
+      <PoseCard />
+      <SkillsCard />
+      <NewSkillCard />
     </Screen>
+  );
+}
+
+/** Define an exercise or a routine; closes on save and points at the new one (ruling 228). */
+function NewActivityCard() {
+  const { log } = useStore();
+  const spotlight = useSpotlight();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<BodyActivityKind>("routine");
+  const [error, setError] = useState<string | null>(null);
+  if (!open) return <Button label="New exercise or routine" kind="ghost" onPress={() => setOpen(true)} />;
+
+  const define = async () => {
+    const activityId = Crypto.randomUUID();
+    const r = await log({ type: "BodyActivityDefined", activityId, name: name.trim(), kind });
+    if (!r.ok) return setError(r.message);
+    setOpen(false);
+    setName("");
+    setError(null);
+    spotlight(activityId, `${cap(kind)} "${name.trim()}" defined.`);
+  };
+
+  return (
+    <Card title="New exercise or routine">
+      <T muted>Exercises give 10 treats; routines 200 (at most 2 count per day). To make one harder, define a new version, e.g. &quot;BJJ II&quot;.</T>
+      <Segmented
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: "routine", label: "Routine" },
+          { value: "exercise", label: "Exercise" },
+        ]}
+      />
+      <Field label="Name" value={name} onChangeText={setName} maxLength={80} placeholder="BJJ class" />
+      <Note text={error} error />
+      <Row>
+        <Button label="Define" onPress={() => void define()} disabled={!name.trim()} />
+        <Button label="Close" kind="ghost" onPress={() => setOpen(false)} />
+      </Row>
+    </Card>
   );
 }
 

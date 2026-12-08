@@ -12,7 +12,7 @@
  * damage_violet; Black: damage_black; Broken: damage_black and damage_broken;
  * the smoke drifts slowly up). While a weakening color shows, the aura is
  * hidden; for Black and Broken a faint light glow sits behind the figure so the
- * black smoke reads on the dark card. Then code: the halo, the pose emblem, the
+ * black smoke reads on the dark card. Then code: the halo, the
  * scale slots, the rest and death marks.
  *
  * Armor and weapons are grayscale: a tinted copy multiplies over them in the
@@ -23,7 +23,7 @@
  */
 import { useEffect, useState } from "react";
 import { Animated, Easing, Image, Platform, StyleSheet, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
-import { RULES_V1, type SoulColor } from "@cultivation/rules";
+import type { SoulColor } from "@cultivation/rules";
 import { C, Meter, SOUL_HEX, T, cap } from "../../lib/ui";
 import { useAvatarAnimation } from "./anim";
 import { REALM_TINT, art, bustOf, companionOf, type ArtName } from "./art";
@@ -156,14 +156,12 @@ function Orb({ from, to, fade }: { from: SoulColor; to: SoulColor; fade: Animate
 }
 
 const gearArt = (slot: "armor" | "weapon", g: AvatarGear | null): ArtName | null => (g ? (`${slot}_${g.kind}` as ArtName) : null);
-const POSE_MARK = ["I", "II", "III", "IV", "V"];
 
 function ImageAvatar({ model, event, onEventDone, size }: AvatarRendererProps) {
   const { scale, rise, flash, pet, fade, fromColor } = useAvatarAnimation(event, onEventDone, model.soulColor);
   const border = fade.interpolate({ inputRange: [0, 1], outputRange: [SOUL_HEX[fromColor], SOUL_HEX[model.soulColor]] });
   const compact = size === "compact";
   const figure = art(bustOf(model.classId)) ? bustOf(model.classId) : "bust_none";
-  const poseIndex = Math.max(0, RULES_V1.poses.findIndex((p) => p.name === model.pose));
   const hungry = model.food < 0.25;
   const damaged = DAMAGED.has(model.soulColor);
   const box: ViewStyle = { width: compact ? 72 : 96, minHeight: compact ? 48 : 80, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, overflow: "hidden" };
@@ -195,12 +193,6 @@ function ImageAvatar({ model, event, onEventDone, size }: AvatarRendererProps) {
           {model.halo ? (
             <View pointerEvents="none" style={{ position: "absolute", top: "1%", left: "38%", width: "24%", height: "5%", borderRadius: 99, borderWidth: compact ? 2 : 3, borderColor: C.gold }} />
           ) : null}
-        </View>
-        <View
-          accessibilityLabel={`${cap(model.pose)} pose`}
-          style={{ position: "absolute", left: 8, bottom: 8, minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: 15, borderWidth: 2, borderColor: C.gold, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}
-        >
-          <T style={{ color: C.gold, fontWeight: "800", fontSize: 12 }}>{POSE_MARK[poseIndex]}</T>
         </View>
         {!model.wings && model.scales > 0 ? (
           <View accessibilityLabel={`${model.scales} dragon scales`} style={{ position: "absolute", right: 8, bottom: 8, flexDirection: "row", gap: 2 }}>

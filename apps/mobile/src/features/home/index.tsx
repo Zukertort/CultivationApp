@@ -7,10 +7,11 @@
  */
 import { useState } from "react";
 import { View } from "react-native";
-import { RULES_V1, masteredCount, pose, realmStatus } from "@cultivation/rules";
+import { RULES_V1, masteredCount, realmStatus } from "@cultivation/rules";
 import { ART_READY, Avatar } from "../avatar";
 import { InboxCard } from "../inbox";
 import { IntegrityLogCard } from "../integrity";
+import { PoseSummary } from "../skills";
 import { useStore } from "../../lib/store";
 import { Button, C, Card, Row, SOUL_HEX, Screen, T, cap, words } from "../../lib/ui";
 
@@ -40,7 +41,8 @@ export function HomeScreen() {
 
       <Card title="Character">
         <T>{`Class: ${state.class.id ? cap(state.class.id) : "chosen when leaving Foundation"}`}</T>
-        <T>{`Masteries: ${masteredCount(state)} · ${cap(pose(state))} pose`}</T>
+        <T>{`Masteries: ${masteredCount(state)}`}</T>
+        <PoseSummary />
         <T>{`Companion: ${cap(c.tier)}, ${Math.round(c.food)} of ${RULES_V1.tiers[c.tier].capacity} treats`}</T>
         <Row gap={8}>
           <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: SOUL_HEX[state.soul.color], borderWidth: 1, borderColor: C.border }} />

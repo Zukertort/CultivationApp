@@ -1,7 +1,8 @@
 /** Small shared UI kit: a dark ink-and-gold look until the real art arrives. */
-import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Animated, Pressable, StyleSheet, Text, TextInput, View, type HostInstance, type TextInputProps } from "react-native";
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SoulColor } from "@cultivation/rules";
 import { now } from "./clock";
 
@@ -29,13 +30,127 @@ export const SOUL_HEX: Record<SoulColor, string> = {
   rainbow: "#f472b6",
 };
 
+/**
+ * The spotlight (item 10 of the v1.x patch, ruling 228): after a creation form saves, the new item is scrolled into
+ * view and briefly highlighted, and the System says so in a short banner. A form calls `spotlight(id, message)`;
+ * the item's <Spot id> does the rest when it renders.
+ */
+interface SpotlightValue {
+  target: { id: string; seq: number } | null;
+  spotlight: (id: string | null, message: string) => void;
+}
+
+const SpotlightCtx = createContext<SpotlightValue>({ target: null, spotlight: () => {} });
+
+export function SpotlightProvider({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<SpotlightValue["target"]>(null);
+  const [message, setMessage] = useState<{ text: string; seq: number } | null>(null);
+  const seq = useRef(0);
+  const spotlight = useCallback((id: string | null, text: string) => {
+    seq.current += 1;
+    if (id !== null) setTarget({ id, seq: seq.current });
+    setMessage({ text, seq: seq.current });
+  }, []);
+  const value = useMemo(() => ({ target, spotlight }), [target, spotlight]);
+  return (
+    <SpotlightCtx.Provider value={value}>
+      {children}
+      {message ? <SystemBanner key={message.seq} text={message.text} onDone={() => setMessage(null)} /> : null}
+    </SpotlightCtx.Provider>
+  );
+}
+
+export const useSpotlight = () => useContext(SpotlightCtx).spotlight;
+
+/** The System's short confirmation, at the top of the screen for about 3 s; a tap closes it. */
+function SystemBanner({ text, onDone }: { text: string; onDone: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [fade] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const a = Animated.sequence([
+      Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
+      Animated.delay(2800),
+      Animated.timing(fade, { toValue: 0, duration: 300, useNativeDriver: true }),
+    ]);
+    a.start(({ finished }) => finished && onDone());
+    return () => a.stop();
+  }, [fade, onDone]);
+  return (
+    <Animated.View pointerEvents="box-none" style={[s.bannerWrap, { top: insets.top + 8, opacity: fade }]}>
+      <Pressable accessibilityRole="alert" onPress={onDone} style={s.banner}>
+        <Text style={s.bannerLabel}>System</Text>
+        <Text style={s.text}>{text}</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+interface ScreenValue {
+  /** Scroll so that this view sits near the top of the screen. */
+  reveal: (view: HostInstance) => void;
+}
+
+const ScreenCtx = createContext<ScreenValue | null>(null);
+
+/**
+ * A tab's scrolling screen. Keyboard-aware (ruling 233): the focused field scrolls above the keyboard, which
+ * edge-to-edge no longer does by resizing the window.
+ */
 export function Screen({ children }: { children: ReactNode }) {
+  const scroll = useRef<KeyboardAwareScrollViewRef>(null);
+  const content = useRef<HostInstance>(null);
+  const value = useMemo<ScreenValue>(
+    () => ({
+      reveal: (view) => {
+        const inner = content.current;
+        if (!inner) return;
+        view.measureLayout(
+          inner,
+          (_x: number, y: number) => scroll.current?.scrollTo({ y: Math.max(0, y - 24), animated: true }),
+          () => {},
+        );
+      },
+    }),
+    [],
+  );
   return (
     <SafeAreaView style={s.safe} edges={["top", "left", "right"]}>
-      <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
-        {children}
-      </ScrollView>
+      <ScreenCtx.Provider value={value}>
+        <KeyboardAwareScrollView ref={scroll} contentContainerStyle={s.scrollOuter} keyboardShouldPersistTaps="handled" bottomOffset={24}>
+          <View ref={content} style={s.scroll}>
+            {children}
+          </View>
+        </KeyboardAwareScrollView>
+      </ScreenCtx.Provider>
     </SafeAreaView>
+  );
+}
+
+/** Wraps an item a form may create: when the spotlight names it, it scrolls into view and glows gold for a moment. */
+export function Spot({ id, children }: { id: string; children: ReactNode }) {
+  const { target } = useContext(SpotlightCtx);
+  const screen = useContext(ScreenCtx);
+  const ref = useRef<HostInstance>(null);
+  const [glow] = useState(() => new Animated.Value(0));
+  const done = useRef(0);
+  const seq = target !== null && target.id === id ? target.seq : null;
+  useEffect(() => {
+    if (seq === null || done.current === seq) return;
+    // After the first layout pass, so the position is known.
+    const t = setTimeout(() => {
+      if (!ref.current) return;
+      done.current = seq;
+      screen?.reveal(ref.current);
+      glow.setValue(1);
+      Animated.timing(glow, { toValue: 0, duration: 1600, delay: 300, useNativeDriver: false }).start();
+    }, 60);
+    return () => clearTimeout(t);
+  }, [seq, screen, glow]);
+  const borderColor = glow.interpolate({ inputRange: [0, 1], outputRange: ["rgba(201,162,39,0)", "rgba(201,162,39,1)"] });
+  return (
+    <Animated.View ref={ref} collapsable={false} style={{ borderRadius: 12, borderWidth: 2, borderColor, margin: -2 }}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -169,7 +284,11 @@ export const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).pa
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
   // The bottom padding lets the end of a screen scroll clear of the floating Trials, Body and Soul buttons (path-buttons.tsx).
-  scroll: { padding: 16, paddingBottom: 16 + 196, gap: 14, maxWidth: 640, width: "100%", alignSelf: "center" },
+  scrollOuter: { paddingBottom: 196 },
+  scroll: { padding: 16, gap: 14, maxWidth: 640, width: "100%", alignSelf: "center" },
+  bannerWrap: { position: "absolute", left: 12, right: 12, alignItems: "center" },
+  banner: { maxWidth: 616, width: "100%", backgroundColor: C.card, borderColor: C.gold, borderWidth: 1, borderRadius: 12, padding: 12, gap: 2 },
+  bannerLabel: { color: C.gold, fontSize: 11, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" },
   card: { backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.border, padding: 14, gap: 10 },
   cardHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   cardTitle: { color: C.gold, fontSize: 13, fontWeight: "700", letterSpacing: 1, textTransform: "uppercase" },

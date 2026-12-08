@@ -245,6 +245,19 @@ export function activeHaloTickets(state: CultivatorState, now: number): number {
   return state.haloTickets.filter((t) => now < t.expiresAt).length;
 }
 
+/** When the halo stops showing (30 days after the last mastery), or null when it isn't showing. */
+export function haloVisibleUntil(state: CultivatorState, now: number, rules: RulesConfig = RULES_V1): number | null {
+  const last = state.masteries.at(-1);
+  if (last === undefined) return null;
+  const until = last + rules.halo.visibleDays * DAY;
+  return now < until ? until : null;
+}
+
+/** Halo tickets ready now, the one expiring first first (it is the one a roll spends; ruling 97). */
+export function readyHaloTickets(state: CultivatorState, now: number): { grantedAt: number; expiresAt: number; bonus?: number }[] {
+  return state.haloTickets.filter((t) => now < t.expiresAt).sort((a, b) => a.expiresAt - b.expiresAt);
+}
+
 /**
  * When the companion's food will fall to `fraction` of its meter, assuming no
  * new activity and no rest. Null for the Turtle (it never leaves) or when it

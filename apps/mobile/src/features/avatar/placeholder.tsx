@@ -40,7 +40,6 @@ function PlaceholderAvatar({ model, event, onEventDone, size }: AvatarRendererPr
         <T style={{ fontWeight: "700" }}>{model.classId ? cap(model.classId) : "No class yet"}</T>
         {compact ? null : (
           <>
-            <T muted>{`${cap(model.pose)} pose`}</T>
             <T muted>{label(model.armor) ?? "Ordinary clothes"}</T>
             {model.weapon ? <T muted>{label(model.weapon)}</T> : null}
             {model.wings ? <T style={{ color: C.gold }}>Golden wings</T> : model.scales > 0 ? <T muted>{`${model.scales} of ${RULES_V1.scales.forWings} dragon scales`}</T> : null}
