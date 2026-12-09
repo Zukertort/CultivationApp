@@ -12,6 +12,7 @@ import { View } from "react-native";
 import type { Difficulty, Effort, Period, TaskTime } from "@cultivation/schema";
 import { classCovers } from "@cultivation/rules";
 import { DateField, EffortField, TimeField, clockText, effortLabel, endOfLocalDay } from "../../lib/fields";
+import { useOptionalNotifications } from "../../lib/notifications-context";
 import { useStore } from "../../lib/store";
 import { Button, C, Card, Chip, Field, Note, Row, Segmented, T, cap, wholeNumber } from "../../lib/ui";
 
@@ -19,6 +20,8 @@ export const DIFFICULTIES: Difficulty[] = ["trivial", "easy", "mid", "hard", "de
 const PERIODS: Period[] = ["day", "week", "month", "year"];
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export const TIME_NOTE = "Tasks with a time send you a notification at that time.";
+/** Ruling 236: without exact alarms Android may deliver it up to an hour late. */
+const EXACT_NOTE = " Exact alarms are off on this phone, so it may come late: allow them in Settings.";
 
 export interface TaskDraft {
   name: string;
@@ -132,9 +135,10 @@ function CrossTags({ draft, set }: { draft: TaskDraft; set: (p: Partial<TaskDraf
 /** The time field with its note and, for a weekly or monthly task, the day it notifies on (ruling 225). */
 export function TimeFields({ draft, set }: { draft: Pick<TaskDraft, "kind" | "per" | "time" | "weekday" | "monthDay">; set: (p: Partial<TaskDraft>) => void }) {
   const needsDay = draft.kind === "recurring" && (draft.per === "week" || draft.per === "month" || draft.per === "year");
+  const inexact = useOptionalNotifications()?.exact === false;
   return (
     <View style={{ gap: 6 }}>
-      <TimeField title="Time (optional)" value={draft.time} onChange={(time) => set({ time })} onClear={() => set({ time: null })} hint={draft.time !== null ? TIME_NOTE : "Only a notification: the deadline doesn't change."} />
+      <TimeField title="Time (optional)" value={draft.time} onChange={(time) => set({ time })} onClear={() => set({ time: null })} hint={draft.time !== null ? TIME_NOTE + (inexact ? EXACT_NOTE : "") : "Only a notification: the deadline doesn't change."} />
       {draft.time !== null && needsDay ? (
         draft.per === "week" ? (
           <>
