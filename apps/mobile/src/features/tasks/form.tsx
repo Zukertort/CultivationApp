@@ -14,7 +14,7 @@ import { classCovers } from "@cultivation/rules";
 import { DateField, EffortField, TimeField, clockText, effortLabel, endOfLocalDay } from "../../lib/fields";
 import { useOptionalNotifications } from "../../lib/notifications-context";
 import { useStore } from "../../lib/store";
-import { Button, C, Card, Chip, Field, Note, Row, Segmented, T, cap, wholeNumber } from "../../lib/ui";
+import { Button, C, Card, Chip, Field, Note, Row, Segmented, T, Toggle, cap, wholeNumber } from "../../lib/ui";
 
 export const DIFFICULTIES: Difficulty[] = ["trivial", "easy", "mid", "hard", "deadly"];
 const PERIODS: Period[] = ["day", "week", "month", "year"];
@@ -123,7 +123,7 @@ function CrossTags({ draft, set }: { draft: TaskDraft; set: (p: Partial<TaskDraf
     <View style={{ gap: 6 }}>
       <T muted>Your class lets this task also count (session effort or longer):</T>
       <Row>
-        {covers.body ? <Chip label="Also a Body routine" on={draft.body} onPress={() => set({ body: !draft.body })} /> : null}
+        {covers.body ? <Toggle label="Also a Body routine" on={draft.body} onChange={(body) => set({ body })} /> : null}
         {covers.soul
           ? Object.entries(state.soul.demons).map(([did, d]) => <Chip key={did} label={`Hits ${d.name}`} on={draft.demon === did} onPress={() => set({ demon: draft.demon === did ? null : did })} />)
           : null}
@@ -260,7 +260,7 @@ export function TaskForm({
         </>
       )}
       <TimeFields draft={draft} set={set} />
-      <Chip label={`${draft.stressful ? "[x]" : "[ ]"} This task is stressful`} on={draft.stressful} onPress={() => set({ stressful: !draft.stressful })} />
+      <Toggle label="This task is stressful" on={draft.stressful} onChange={(stressful) => set({ stressful })} />
       {draft.stressful ? <T muted>No reward change: completing it earns a word from the System, and Home counts the stressful tasks you conquer. Locked once created.</T> : null}
       <CrossTags draft={draft} set={set} />
       <Note text={error} error />

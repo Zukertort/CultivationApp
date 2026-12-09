@@ -26,7 +26,7 @@ import { DateField, dayIn, daysLeft, endOfLocalDay } from "../lib/fields";
 import { OathPanel } from "../lib/oath";
 import { now as clockNow } from "../lib/clock";
 import { useStore } from "../lib/store";
-import { Button, C, Card, Chip, Field, Note, Row, Screen, Spot, T, useSpotlight, when, words } from "../lib/ui";
+import { Button, C, Card, Field, Note, Row, Screen, Spot, T, Toggle, useSpotlight, when, words } from "../lib/ui";
 
 type Result = (ok: boolean, text: string) => void;
 
@@ -360,7 +360,7 @@ function Repent({ previous, onResult }: { previous: string; onResult: Result }) 
       <T muted>For tribulations of {words(previous)} you passed by faking them. Mark them (none only if you entered this realm by override).</T>
       <Row>
         {candidates.map(([id, t]) => (
-          <Chip key={id} label={t.title} on={picked.includes(id)} onPress={() => toggle(id)} />
+          <Toggle key={id} label={t.title} on={picked.includes(id)} onChange={() => toggle(id)} />
         ))}
       </Row>
       <T style={{ fontStyle: "italic", color: C.gold }}>{REPENT_OATH}</T>

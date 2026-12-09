@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 import type { GameEventType } from "@cultivation/schema";
 import { useSound, type SoundId } from "../../lib/sound";
 import { useStore } from "../../lib/store";
-import { Button, Card, T } from "../../lib/ui";
+import { Card, T, Toggle } from "../../lib/ui";
 
 export const EVENT_SOUND: Partial<Record<GameEventType, SoundId>> = {
   MainTaskCompleted: "complete",
@@ -75,12 +75,12 @@ export function SoundSettings() {
   return (
     <Card title="Sound">
       <T muted>{muted ? "Sound is off." : "Sound is on: placeholder tones until the real sounds arrive."}</T>
-      <Button
-        label={muted ? "Turn sound on" : "Turn sound off"}
-        kind="ghost"
-        onPress={() => {
-          setMuted(!muted);
-          if (muted) play("tap");
+      <Toggle
+        label={muted ? "Sound off" : "Sound on"}
+        on={!muted}
+        onChange={(on) => {
+          setMuted(!on);
+          if (on) play("tap");
         }}
       />
     </Card>

@@ -56,8 +56,11 @@ async function journey(page) {
     if (!/^cultivation-log-\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename())) return [`journey: export named ${download.suggestedFilename()}`];
     if (bundle.format !== "cultivation-log" || bundle.events.length !== bundle.eventCount || bundle.eventCount < 2) return ["journey: the export isn't a full debug bundle"];
     await page.getByRole("button", { name: "Start a new journey…" }).click();
-    await page.getByRole("button", { name: "Continue without exporting" }).click();
-    const del = page.getByRole("button", { name: "Delete everything and start over" });
+    // Before an export the buttons keep their plain text; after "Export the log first" they change (ruling 238).
+    if (!(await page.getByRole("button", { name: "Continue without exporting" }).isVisible())) return ["journey: no \"Continue without exporting\" before an export"];
+    await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export the log first" }).click()]);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    const del = page.getByRole("button", { name: "Delete my past and start a new journey" });
     if (await del.isEnabled()) return ["journey: delete enabled before NEW JOURNEY was typed"];
     await page.locator("input, textarea").last().fill("NEW JOURNEY");
     await del.click();

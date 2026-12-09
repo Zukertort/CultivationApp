@@ -52,6 +52,8 @@ export function NewJourneyCard() {
   const [step, setStep] = useState<Step>("closed");
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Ruling 238: once "Export the log first" has opened the share sheet (it can't confirm the file was saved).
+  const [exported, setExported] = useState(false);
 
   const wipe = async () => {
     setStep("wiping");
@@ -83,8 +85,8 @@ export function NewJourneyCard() {
             <T key={w}>{`• ${w}`}</T>
           ))}
           <T>Export the log first if you may want it later.</T>
-          <ExportButton label="Export the log first" />
-          <Button label="Continue without exporting" kind="ghost" onPress={() => setStep("confirm")} />
+          <ExportButton label="Export the log first" onDone={() => setExported(true)} />
+          <Button label={exported ? "Continue" : "Continue without exporting"} kind="ghost" onPress={() => setStep("confirm")} />
           <Button label="Cancel" kind="ghost" onPress={() => setStep("closed")} />
         </>
       ) : null}
@@ -94,7 +96,7 @@ export function NewJourneyCard() {
           <Field label="Confirmation" value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} maxLength={20} />
           <Note text={error} error />
           <Button
-            label={step === "wiping" ? "Deleting…" : "Delete everything and start over"}
+            label={step === "wiping" ? "Deleting…" : exported ? "Delete my past and start a new journey" : "Delete everything and start over"}
             kind="danger"
             onPress={() => void wipe()}
             disabled={typed.trim() !== NEW_JOURNEY_PHRASE || step === "wiping"}
@@ -104,6 +106,7 @@ export function NewJourneyCard() {
             kind="ghost"
             onPress={() => {
               setTyped("");
+              setExported(false);
               setStep("closed");
             }}
             disabled={step === "wiping"}
