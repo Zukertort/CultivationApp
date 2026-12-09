@@ -72,6 +72,22 @@ function dayStart(day: number, tz: number): number {
   return day * DAY - tz * MINUTE;
 }
 
+/** Whether a local minute of the day falls inside quiet hours (a window may wrap past midnight). */
+function insideQuiet(minute: number, quiet: { start: number; end: number }): boolean {
+  const { start, end } = quiet;
+  return start < end ? minute >= start && minute < end : minute >= start || minute < end;
+}
+
+/**
+ * Where quiet hours move a task's time (ruling 243): the local minute just
+ * before they start, or null when the time is outside them. For the time
+ * field's warning; the plan itself uses `outOfQuiet`.
+ */
+export function quietMovedMinutes(minutes: number, quiet: { start: number; end: number } | null): number | null {
+  if (!quiet || !insideQuiet(minutes, quiet)) return null;
+  return (quiet.start - 1 + 24 * 60) % (24 * 60);
+}
+
 /**
  * Move an alert inside quiet hours to just before they start, never later
  * and never dropped (ruling 129). When the window's start is already past,
@@ -82,8 +98,7 @@ function outOfQuiet(a: PushAlert, quiet: { start: number; end: number } | null, 
   const day = localDay(a.at, tz);
   const minute = Math.floor((a.at - dayStart(day, tz)) / MINUTE);
   const { start, end } = quiet;
-  const inside = start < end ? minute >= start && minute < end : minute >= start || minute < end;
-  if (!inside) return a;
+  if (!insideQuiet(minute, quiet)) return a;
   // A window that wraps past midnight started the day before when the alert is after midnight.
   const windowDay = start < end || minute >= start ? day : day - 1;
   const at = Math.max(now, dayStart(windowDay, tz) + start * MINUTE - MINUTE);
@@ -149,10 +164,12 @@ export function pushAlertPlan(state: CultivatorState, now: number, rules: RulesC
     if (at < now || at > until || (rest && at < rest.end)) continue;
     plan.push(outOfQuiet({ kind: "daily_reminder", at }, quiet, tz, now));
   }
-  // Timed tasks (ruling 225): opted in by setting a time, outside the daily cap and the reminder's count; quiet hours apply, rest mutes them.
+  // Timed tasks (ruling 225): opted in by setting a time, outside the daily cap and the reminder's count; quiet hours apply
+  // unless the task opted out (ruling 243), rest mutes them.
   for (const a of taskTimeAlerts(state, now, until, rules)) {
     if (rest && a.at < rest.end) continue;
-    plan.push(outOfQuiet({ kind: "task_time", at: a.at, taskId: a.taskId }, quiet, tz, now));
+    const alert: PushAlert = { kind: "task_time", at: a.at, taskId: a.taskId };
+    plan.push(a.ignoreQuiet ? alert : outOfQuiet(alert, quiet, tz, now));
   }
   return plan.sort((a, b) => a.at - b.at);
 }
