@@ -57,6 +57,7 @@ import {
   onCoreFormed,
   onSetLocked,
   onDisciplinesStudied,
+  onOwnDisciplineDescribed,
   onOwnDisciplineNamed,
   onRepented,
   checkRevival,
@@ -810,6 +811,7 @@ const handlers: { [T in GameEvent["type"]]: Handler<T> } = {
   TribulationSetLocked: onSetLocked,
   DisciplinesStudied: onDisciplinesStudied,
   OwnDisciplineNamed: onOwnDisciplineNamed,
+  OwnDisciplineDescribed: onOwnDisciplineDescribed,
   Repented: onRepented,
   RealmOverride: onRealmOverride,
   BreakthroughRolled: (s, e, rules) => {

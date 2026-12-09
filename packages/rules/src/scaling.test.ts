@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLOSED_DOOR_OATH, OATH_TEXT, TRIBULATION_OATH, type GameEvent } from "@cultivation/schema";
+import { OVERRIDE_DISCIPLINES } from "./test-support.js";
 import {
   DAY,
   GEAR_REALMS,
@@ -22,7 +23,7 @@ let seq = 0;
 const ev = <T extends GameEvent["type"]>(type: T, at: number, rest: Omit<Extract<GameEvent, { type: T }>, "id" | "userId" | "at" | "type">) =>
   ({ id: `x${++seq}`, userId: "u1", at, type, ...rest }) as unknown as GameEvent;
 const created = ev("CultivatorCreated", T0, { name: "Ricardo", tzOffsetMinutes: -180, oath: OATH_TEXT });
-const overrides = (n: number, from = 1) => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + from + i, { class: "monk" }));
+const overrides = (n: number, from = 1) => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + from + i, { class: "monk", ...OVERRIDE_DISCIPLINES }));
 
 describe("replay never throws (ruling 168)", () => {
   it("skips events the current rules reject, records each with its reason, and keeps going", () => {

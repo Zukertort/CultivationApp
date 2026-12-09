@@ -33,7 +33,7 @@ import {
   wornItem,
   type CultivatorState,
 } from "./index.js";
-import { strictReplay as replay } from "./test-support.js";
+import { strictReplay as replay, OVERRIDE_DISCIPLINES } from "./test-support.js";
 
 // Day 0 = Monday 2026-11-02 00:00 in Buenos Aires (UTC-3).
 const T0 = Date.UTC(2026, 10, 2, 3);
@@ -45,7 +45,7 @@ const ev = <T extends GameEvent["type"]>(type: T, at: number, rest: Omit<Extract
 const created = ev("CultivatorCreated", T0, { name: "Ricardo", tzOffsetMinutes: -180, oath: OATH_TEXT });
 const interview = ev("InterviewAnswered", T0, { interests: { main: "Mathematics", body: "BJJ", soul: "Calm" } });
 const decide = (path: "main" | "body" | "soul", choice: string, at = T0 + H) => ev("AreaDecided", at, { path, choice });
-const overrides = (n: number, cls: ClassId = "monk") => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + i + 1, { class: cls }));
+const overrides = (n: number, cls: ClassId = "monk") => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + i + 1, { class: cls, ...OVERRIDE_DISCIPLINES }));
 const declare = (id: string, at: number, days = 300) => ev("TribulationDeclared", at, { tribulationId: id, title: id, criteria: `Pass ${id}`, deadline: at + days * DAY });
 const claim = (id: string, at: number, extra: object = {}) => ev("TribulationClaimed", at, { tribulationId: id, oath: TRIBULATION_OATH, llmReview: "skipped", ...extra } as never);
 const complete = (id: string, at: number) => ev("TribulationCompleted", at, { tribulationId: id });

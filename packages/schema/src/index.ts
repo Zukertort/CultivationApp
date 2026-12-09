@@ -583,22 +583,38 @@ export const TribulationSetLocked = z.object({
   type: z.literal("TribulationSetLocked"),
 });
 
+const disciplineName = z.string().min(1).max(200);
+/** What the own discipline is and its scope (ruling 241). */
+const disciplineDescription = z.string().min(1).max(2000);
+
 /**
- * In Spirit Realm and above, names new disciplines studied beside the core
- * (ruling 201): at least one is named on entering Spirit Realm, before its
- * tribulations; more can be added later.
+ * From Nascent Soul on, names new disciplines studied beside the core
+ * (rulings 201, 241): at least one before Spirit Realm's tribulations; more
+ * can be added later.
  */
 export const DisciplinesStudied = z.object({
   ...base,
   type: z.literal("DisciplinesStudied"),
-  disciplines: z.array(z.string().min(1).max(200)).min(1).max(20),
+  disciplines: z.array(disciplineName).min(1).max(20),
 });
 
-/** In Void God and above, names (or renames) the cultivator's own discipline (ruling 201): named on entering Void God, before its tribulations. */
+/**
+ * From Spirit Realm on, names (or renames) the cultivator's own discipline
+ * (rulings 201, 241): named and described before Spirit Realm's breakthrough,
+ * so Void God starts with it decided. Older logs carry no description.
+ */
 export const OwnDisciplineNamed = z.object({
   ...base,
   type: z.literal("OwnDisciplineNamed"),
-  name: z.string().min(1).max(200),
+  name: disciplineName,
+  description: disciplineDescription.optional(),
+});
+
+/** Defines, widens or narrows the own discipline's description (ruling 241); free, and a change is logged in the integrity log. */
+export const OwnDisciplineDescribed = z.object({
+  ...base,
+  type: z.literal("OwnDisciplineDescribed"),
+  description: disciplineDescription,
 });
 
 /**
@@ -638,6 +654,10 @@ export const AreasLocked = z.object({
 export const RealmOverride = z.object({
   /** Required on the override out of Foundation, which picks the class (ruling 113); ignored on the others. */
   class: ClassId.optional(),
+  /** Required on an override into Spirit Realm or above when no studied discipline is named yet (ruling 242); ignored otherwise. */
+  studied: z.array(disciplineName).min(1).max(20).optional(),
+  /** Required on an override into Void God or above when the own discipline isn't named and described yet (ruling 242); ignored otherwise. */
+  ownDiscipline: z.object({ name: disciplineName, description: disciplineDescription }).optional(),
   ...base,
   type: z.literal("RealmOverride"),
 });
@@ -837,6 +857,7 @@ export const GameEvent = z.discriminatedUnion("type", [
   TribulationSetLocked,
   DisciplinesStudied,
   OwnDisciplineNamed,
+  OwnDisciplineDescribed,
   Repented,
   RealmOverride,
   BreakthroughRolled,

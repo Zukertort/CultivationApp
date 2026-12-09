@@ -38,6 +38,12 @@ import {
 export const T0 = Date.UTC(2026, 10, 2, 3);
 export const HOUR = 60 * 60 * 1000;
 
+/** What an override into Spirit Realm and above carries (ruling 242); climbs by override pass it every time, and it is ignored once set. */
+export const OVERRIDE_DISCIPLINES = {
+  studied: ["a second discipline"],
+  ownDiscipline: { name: "my own discipline", description: "My core joined with the second discipline: what it covers and where it stops." },
+};
+
 /** Seeded PRNG (mulberry32). */
 export function rng(seed: number): () => number {
   let a = seed >>> 0;

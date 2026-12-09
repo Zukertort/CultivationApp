@@ -40,6 +40,7 @@ import {
   tribulationDropOutcome,
   type CultivatorState,
 } from "@cultivation/rules";
+import { OVERRIDE_DISCIPLINES } from "@cultivation/scenarios";
 
 const T0 = Date.UTC(2026, 10, 2, 3); // Monday 00:00 in Buenos Aires
 const HOUR = 60 * 60 * 1000;
@@ -120,7 +121,7 @@ function simulate(p: Persona) {
   c.now("InterviewAnswered", T0, { interests: { main, body: "Gym", soul: "Calm" } });
   c.now("BodyActivityDefined", T0, { activityId: "gym", name: "Gym", kind: "routine" });
   c.now("HeartDemonCreated", T0, { demonId: "d", name: "Impatience", positiveTasks: [{ taskId: "breathe", name: "Breathe" }], negativeTasks: [] });
-  for (let i = 1; i <= 8; i++) c.now("RealmOverride", T0 + i, { class: p.cls });
+  for (let i = 1; i <= 8; i++) c.now("RealmOverride", T0 + i, { class: p.cls, ...OVERRIDE_DISCIPLINES });
   // A long-term tribulation due after the year keeps the set below 100%, so the persona stays in Core Formation.
   c.now("TribulationDeclared", T0 + HOUR, { tribulationId: "long-term", title: "Long-term goal", criteria: "Due after the year", deadline: T0 + 365 * DAY });
   const changes = { tried: 0, done: 0 };

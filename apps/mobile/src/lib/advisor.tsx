@@ -72,6 +72,10 @@ const clock = (at: number) => {
 /** The ruling's fixed lines, in the avatar's voice. */
 export function guidanceLine(g: GuidanceSituation): string {
   switch (g.kind) {
+    case "discipline_missing":
+      return g.which === "studied"
+        ? "I should name the new discipline I'll study beside my core before anything else in this realm."
+        : "I should name and describe my own discipline: my breakthrough and my next tribulations wait for it.";
     case "tribulation_near":
       return `My tribulation '${g.title}' is near. I must be ready to conquer it!`;
     case "gear_breaking":

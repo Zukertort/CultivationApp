@@ -33,7 +33,7 @@ import {
   type CultivatorState,
   type GearItem,
 } from "./index.js";
-import { strictReplay as replay } from "./test-support.js";
+import { strictReplay as replay, OVERRIDE_DISCIPLINES } from "./test-support.js";
 
 // Day 0 = Monday 2026-11-02 00:00 in Buenos Aires (UTC-3).
 const T0 = Date.UTC(2026, 10, 2, 3);
@@ -44,7 +44,7 @@ const ev = <T extends GameEvent["type"]>(type: T, at: number, rest: Omit<Extract
 
 const created = ev("CultivatorCreated", T0, { name: "Ricardo", tzOffsetMinutes: -180, oath: OATH_TEXT });
 /** `n` overrides from Qi Condensation: 4 reach Foundation, 8 Core Formation, 12 Nascent Soul. */
-const climb = (n: number, from = 1) => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + from + i, { class: "monk" }));
+const climb = (n: number, from = 1) => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + from + i, { class: "monk", ...OVERRIDE_DISCIPLINES }));
 const repent = (at: number) => ev("Repented", at, { oath: REPENT_OATH, faked: [] });
 const buy = (slot: "armor" | "weapon", at: number, id: string) => ev("GearBought", at, { slot }, id);
 const equip = (itemId: string, at: number) => ev("GearEquipped", at, { itemId });
