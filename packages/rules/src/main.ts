@@ -1335,10 +1335,10 @@ export function questDeadlineAlerts(state: CultivatorState, rules: RulesConfig =
  * never. A recurring task whose current period is already done skips the
  * rest of that period. Quiet hours and rest are applied by the push plan.
  */
-export function taskTimeAlerts(state: CultivatorState, from: number, until: number, rules: RulesConfig = RULES_V1): { taskId: string; at: number }[] {
+export function taskTimeAlerts(state: CultivatorState, from: number, until: number, rules: RulesConfig = RULES_V1): { taskId: string; at: number; ignoreQuiet?: true }[] {
   const tz = state.tzOffsetMinutes;
   const start = (day: number) => day * DAY - tz * MINUTE;
-  const out: { taskId: string; at: number }[] = [];
+  const out: { taskId: string; at: number; ignoreQuiet?: true }[] = [];
   for (const [taskId, t] of Object.entries(state.main.tasks)) {
     const time = t.time;
     if (!time || statusAt(state, t, state.clock, rules) !== "open") continue;
@@ -1347,7 +1347,7 @@ export function taskTimeAlerts(state: CultivatorState, from: number, until: numb
       const due = taskDue(state.main, t);
       if (!due) continue;
       const at = start(localDay(effectiveDeadline(due, state.rest, state.clock), tz)) + time.minutes * MINUTE;
-      if (at >= from && at <= until) out.push({ taskId, at });
+      if (at >= from && at <= until) out.push({ taskId, at, ...(time.ignoreQuiet ? { ignoreQuiet: true as const } : {}) });
       continue;
     }
     if (r.per === "year" || (r.per === "week" && time.weekday === undefined) || (r.per === "month" && time.monthDay === undefined)) continue;
@@ -1362,7 +1362,7 @@ export function taskTimeAlerts(state: CultivatorState, from: number, until: numb
       }
       // The current period is already done: nothing to remind until the next one.
       if (periodKey(r.per, at, tz) === r.period.key && r.period.done >= r.count) continue;
-      out.push({ taskId, at });
+      out.push({ taskId, at, ...(time.ignoreQuiet ? { ignoreQuiet: true as const } : {}) });
     }
   }
   return out.sort((a, b) => a.at - b.at);

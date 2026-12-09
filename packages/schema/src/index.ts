@@ -243,11 +243,14 @@ const localMinutes = z.number().int().min(0).max(1439);
  * deadline. A one-time task is notified on its deadline's date; a daily task
  * every day; a weekly one on `weekday` (ISO, 1 = Monday) and a monthly one on
  * `monthDay` (the month's last day when shorter), none without them.
+ * `ignoreQuiet` (ruling 243): notify at the exact time even inside quiet
+ * hours, an exception for this task only.
  */
 export const TaskTime = z.object({
   minutes: localMinutes,
   weekday: z.number().int().min(1).max(7).optional(),
   monthDay: z.number().int().min(1).max(31).optional(),
+  ignoreQuiet: z.boolean().optional(),
 });
 
 /** An optional description (ruling 224); on a Soul-tagged task it is Soul content for the privacy filter. */

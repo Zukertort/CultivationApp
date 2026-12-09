@@ -24,7 +24,7 @@ import { DateField, clockText, daysLeft, effortLabel, endOfLocalDay } from "../.
 import { now as clockNow } from "../../lib/clock";
 import { useStore, type EventInput, type LogResult } from "../../lib/store";
 import { Button, C, Card, Field, Row, Segmented, Spot, T, relative, useSpotlight, when, words } from "../../lib/ui";
-import { DIFFICULTIES, EMPTY_DRAFT, TaskForm, TimeFields, WEEKDAYS, draftFields, type TaskDraft } from "./form";
+import { DIFFICULTIES, EMPTY_DRAFT, TaskForm, TimeFields, WEEKDAYS, draftFields, type TaskDraft, type TimeDraft } from "./form";
 
 /** The System's word for a stressful task conquered, rotating (ruling 226). */
 const STRESSFUL_LINES = [
@@ -77,7 +77,7 @@ const feeText = (fee: number) => (fee === 0 ? "Free: within the first hour after
 function timeText(t: MainTask): string | null {
   if (!t.time) return null;
   const day = t.time.weekday ? ` on ${WEEKDAYS[t.time.weekday - 1]}s` : t.time.monthDay ? ` on day ${t.time.monthDay}` : "";
-  return `at ${clockText(t.time.minutes)}${day}`;
+  return `at ${clockText(t.time.minutes)}${day}${t.time.ignoreQuiet ? " (even in quiet hours)" : ""}`;
 }
 
 /** The date-move panel for a one-time task, a member or a quest (ruling 221). */
@@ -127,12 +127,13 @@ function DescriptionPanel({ item, id }: { item: "task" | "quest"; id: string }) 
 
 function TimePanel({ id, t }: { id: string; t: MainTask }) {
   const act = useAct();
-  const [draft, setDraft] = useState<Pick<TaskDraft, "kind" | "per" | "time" | "weekday" | "monthDay">>({
+  const [draft, setDraft] = useState<TimeDraft>({
     kind: t.recurring ? "recurring" : "once",
     per: t.recurring?.per ?? "day",
     time: t.time?.minutes ?? null,
     weekday: t.time?.weekday ?? null,
     monthDay: t.time?.monthDay ? String(t.time.monthDay) : "",
+    exactAnyway: !!t.time?.ignoreQuiet,
   });
   const fields = draftFields({ ...EMPTY_DRAFT, ...draft, name: "x" }, id);
   return (
@@ -330,5 +331,6 @@ function againDraft(state: CultivatorState, t: MainTask): Partial<TaskDraft> {
     body: t.crossBody,
     demon: t.crossSoulDemonId,
     time: t.time?.minutes ?? null,
+    exactAnyway: !!t.time?.ignoreQuiet,
   };
 }

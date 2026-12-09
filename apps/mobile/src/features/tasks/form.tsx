@@ -10,7 +10,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import type { Difficulty, Effort, Period, TaskTime } from "@cultivation/schema";
-import { classCovers } from "@cultivation/rules";
+import { classCovers, quietMovedMinutes } from "@cultivation/rules";
 import { DateField, EffortField, TimeField, clockText, effortLabel, endOfLocalDay } from "../../lib/fields";
 import { useOptionalNotifications } from "../../lib/notifications-context";
 import { useStore } from "../../lib/store";
@@ -35,6 +35,8 @@ export interface TaskDraft {
   time: number | null;
   weekday: number | null;
   monthDay: string;
+  /** Notify at the exact time even inside quiet hours (ruling 243). */
+  exactAnyway: boolean;
   stressful: boolean;
   body: boolean;
   demon: string | null;
@@ -52,6 +54,7 @@ export const EMPTY_DRAFT: TaskDraft = {
   time: null,
   weekday: null,
   monthDay: "",
+  exactAnyway: false,
   stressful: false,
   body: false,
   demon: null,
@@ -66,6 +69,7 @@ export function draftTime(d: TaskDraft): TaskTime | undefined {
     minutes: d.time,
     ...(recurring && d.per === "week" && d.weekday !== null ? { weekday: d.weekday } : {}),
     ...(recurring && d.per === "month" && monthDay !== null && monthDay <= 31 ? { monthDay } : {}),
+    ...(d.exactAnyway ? { ignoreQuiet: true } : {}),
   };
 }
 
@@ -101,7 +105,7 @@ export function draftSummary(d: TaskDraft, demonName: (id: string) => string, me
   const timeLine = time
     ? `Notification at ${clockText(time.minutes)}${time.weekday ? ` on ${WEEKDAYS[time.weekday - 1]}s` : ""}${time.monthDay ? ` on day ${time.monthDay}` : ""}${
         d.kind === "recurring" && ((d.per === "week" && !time.weekday) || (d.per === "month" && !time.monthDay) || d.per === "year") ? " (none: pick a day)" : ""
-      }`
+      }${time.ignoreQuiet ? ", even inside quiet hours" : ""}`
     : "No notification time";
   return [
     `${cap(d.difficulty)} · ${effortLabel(d.effort)} · ${when}`,
@@ -132,13 +136,38 @@ function CrossTags({ draft, set }: { draft: TaskDraft; set: (p: Partial<TaskDraf
   );
 }
 
+export type TimeDraft = Pick<TaskDraft, "kind" | "per" | "time" | "weekday" | "monthDay" | "exactAnyway">;
+
+/** Ruling 243: a time inside quiet hours warns where the alert moves, and offers the exact time anyway, for this task only. */
+function QuietWarning({ draft, set }: { draft: TimeDraft; set: (p: Partial<TaskDraft>) => void }) {
+  const quiet = useStore().state.prefs.quiet;
+  const moved = draft.time === null ? null : quietMovedMinutes(draft.time, quiet);
+  if (moved === null || !quiet) return null;
+  return (
+    <View style={{ gap: 6 }}>
+      <T muted>
+        This time is inside your quiet hours ({clockText(quiet.start)}-{clockText(quiet.end)}). The alert will come at {clockText(moved)} instead.
+      </T>
+      <Segmented
+        value={draft.exactAnyway ? "exact" : "moved"}
+        options={[
+          { value: "moved", label: `Keep ${clockText(moved)}` },
+          { value: "exact", label: "Notify me at the exact time anyway" },
+        ]}
+        onChange={(v) => set({ exactAnyway: v === "exact" })}
+      />
+    </View>
+  );
+}
+
 /** The time field with its note and, for a weekly or monthly task, the day it notifies on (ruling 225). */
-export function TimeFields({ draft, set }: { draft: Pick<TaskDraft, "kind" | "per" | "time" | "weekday" | "monthDay">; set: (p: Partial<TaskDraft>) => void }) {
+export function TimeFields({ draft, set }: { draft: TimeDraft; set: (p: Partial<TaskDraft>) => void }) {
   const needsDay = draft.kind === "recurring" && (draft.per === "week" || draft.per === "month" || draft.per === "year");
   const inexact = useOptionalNotifications()?.exact === false;
   return (
     <View style={{ gap: 6 }}>
-      <TimeField title="Time (optional)" value={draft.time} onChange={(time) => set({ time })} onClear={() => set({ time: null })} hint={draft.time !== null ? TIME_NOTE + (inexact ? EXACT_NOTE : "") : "Only a notification: the deadline doesn't change."} />
+      <TimeField title="Time (optional)" value={draft.time} onChange={(time) => set({ time })} onClear={() => set({ time: null, exactAnyway: false })} hint={draft.time !== null ? TIME_NOTE + (inexact ? EXACT_NOTE : "") : "Only a notification: the deadline doesn't change."} />
+      <QuietWarning draft={draft} set={set} />
       {draft.time !== null && needsDay ? (
         draft.per === "week" ? (
           <>

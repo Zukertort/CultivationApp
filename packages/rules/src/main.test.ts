@@ -14,6 +14,7 @@ import {
   pendingQuestRolls,
   periodProgress,
   pushAlertPlan,
+  quietMovedMinutes,
   qiForPoints,
   questBonusCap,
   questDeadlineAlerts,
@@ -1245,6 +1246,30 @@ describe("v1.x patch: timed tasks (ruling 225)", () => {
     expect(pushAlertPlan(s, T0 + 2 * H).find((a) => a.kind === "task_time")).toMatchObject({ at: T0 + 2 * DAY + 15 * H - 60_000, movedForQuiet: true });
     const resting = applyEvent(s, ev("RestStarted", T0 + 3 * H, { kind: "closed_door", until: T0 + 5 * DAY, oath: CLOSED_DOOR_OATH }));
     expect(pushAlertPlan(resting, T0 + 3 * H).some((a) => a.kind === "task_time")).toBe(false);
+  });
+
+  it("a task may opt out of quiet hours, at its exact time; others still move (ruling 243)", () => {
+    let s = replay([
+      created,
+      interview(),
+      timed("late", { kind: "once", deadline: T0 + 2 * DAY + 23 * H }, { minutes: 22 * 60 + 30, ignoreQuiet: true }),
+      timed("other", { kind: "once", deadline: T0 + 2 * DAY + 23 * H }, { minutes: 22 * 60 + 30 }),
+    ]);
+    s = applyEvent(s, ev("QuietHoursSet", T0 + H, { quiet: { start: 22 * 60, end: 7 * 60 } }));
+    const plan = pushAlertPlan(s, T0 + H).filter((a) => a.kind === "task_time");
+    expect(plan.find((a) => a.taskId === "late")).toEqual({ kind: "task_time", at: T0 + 2 * DAY + 22.5 * H, taskId: "late" });
+    expect(plan.find((a) => a.taskId === "other")).toMatchObject({ at: T0 + 2 * DAY + 22 * H - 60_000, movedForQuiet: true });
+    // Clearing the exception puts it back under quiet hours.
+    s = applyEvent(s, ev("MainTaskTimeSet", T0 + 2 * H, { taskId: "late", time: { minutes: 22 * 60 + 30 } }));
+    expect(pushAlertPlan(s, T0 + 2 * H).find((a) => a.taskId === "late")).toMatchObject({ movedForQuiet: true });
+  });
+
+  it("tells the time field where quiet hours move a time", () => {
+    expect(quietMovedMinutes(23 * 60, { start: 22 * 60, end: 7 * 60 })).toBe(22 * 60 - 1);
+    expect(quietMovedMinutes(6 * 60, { start: 22 * 60, end: 7 * 60 })).toBe(22 * 60 - 1);
+    expect(quietMovedMinutes(12 * 60, { start: 22 * 60, end: 7 * 60 })).toBeNull();
+    expect(quietMovedMinutes(0, { start: 0, end: 60 })).toBe(24 * 60 - 1);
+    expect(quietMovedMinutes(12 * 60, null)).toBeNull();
   });
 
   it("daily tasks push daily; weekly ones only with a weekday; a done period skips", () => {
