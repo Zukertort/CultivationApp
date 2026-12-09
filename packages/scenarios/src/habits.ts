@@ -188,9 +188,9 @@ export function tribulationPlan(h: Habits) {
       if (h.eager) for (let k = 1; k <= 5; k++) declare(c, `cf${day}-${k}`, day, 1, day + 1);
       else for (let k = 1; k <= 6; k++) declare(c, `cf${day}-${k}`, day, 60 * k, day + 60 * k - 10);
     } else if (isSetRealm(now)) {
-      // Step 2+: name the disciplines on entering, before the set (ruling 201).
+      // Step 2+: name the disciplines on entering Spirit Realm, before the set; the own one too, since the breakthrough waits for it (rulings 201, 241).
       if (REALM_STEP[now] >= 2 && c.s.progress.studied.length === 0) c.now("DisciplinesStudied", at, { disciplines: ["a second discipline"] });
-      if (REALM_STEP[now] >= 3 && c.s.progress.ownDiscipline === null) c.now("OwnDisciplineNamed", at, { name: "my own discipline" });
+      if (REALM_STEP[now] >= 2 && c.s.progress.ownDiscipline === null) c.now("OwnDisciplineNamed", at, { name: "my own discipline", description: "My core joined with the second discipline: what it covers and where it stops." });
       const tag = SET_TAG[now]!;
       if (h.eager && open.length === 0 && c.s.progress.lockedAt === null) {
         declare(c, `${tag}${day}`, day, 1, day + 1);

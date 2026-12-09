@@ -13,7 +13,7 @@ import {
   vacationPrice,
   type CultivatorState,
 } from "./index.js";
-import { strictReplay as replay } from "./test-support.js";
+import { strictReplay as replay, OVERRIDE_DISCIPLINES } from "./test-support.js";
 
 // Day 0 = Monday 2026-11-02 00:00 in Buenos Aires (UTC-3).
 const T0 = Date.UTC(2026, 10, 2, 3);
@@ -23,7 +23,7 @@ const ev = <T extends GameEvent["type"]>(type: T, at: number, rest: Omit<Extract
   ({ id: `s${++seq}`, userId: "u1", at, type, ...rest }) as unknown as GameEvent;
 
 const created = ev("CultivatorCreated", T0, { name: "Ricardo", tzOffsetMinutes: -180, oath: OATH_TEXT });
-const climb = (n: number, from = 1) => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + from + i, { class: "monk" }));
+const climb = (n: number, from = 1) => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + from + i, { class: "monk", ...OVERRIDE_DISCIPLINES }));
 const rich = (s: CultivatorState, gold = 1000): CultivatorState => ({ ...s, gold });
 const apply = (s: CultivatorState, ...events: GameEvent[]) => events.reduce((acc, e) => applyEvent(acc, e), s);
 const vacation = (at: number, days: number) => ev("RestStarted", at, { kind: "vacation", until: at + days * DAY });

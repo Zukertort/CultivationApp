@@ -36,7 +36,7 @@ import {
   type GearItem,
   type LegendarySource,
 } from "@cultivation/rules";
-import { Cultivator, rng, routineDay, setupBasic, study, tribulationPlan, weeklyMilestones, type Habits, type Income } from "@cultivation/scenarios";
+import { Cultivator, rng, routineDay, setupBasic, study, tribulationPlan, weeklyMilestones, type Habits, type Income, OVERRIDE_DISCIPLINES } from "@cultivation/scenarios";
 
 const YEARS = 4;
 const DAYS = YEARS * 364;
@@ -217,7 +217,7 @@ function calibrate(cls: ClassId, wear: boolean, seed: number, struggling = false
   setupBasic(c);
   // Struggling: two more demons, created a week apart (ruling 4), whose practice is never done, so they grow.
   const extra = struggling ? [7, 14] : [];
-  for (let i = 1; i <= 8; i++) c.now("RealmOverride", c.at(0, 0) + i, { class: cls });
+  for (let i = 1; i <= 8; i++) c.now("RealmOverride", c.at(0, 0) + i, { class: cls, ...OVERRIDE_DISCIPLINES });
   // A long-term tribulation keeps the set incomplete, so the persona stays in early Core Formation.
   c.now("TribulationDeclared", c.at(0, 1), { tribulationId: "long-term", title: "Long-term", criteria: "Due after the year", deadline: c.at(0, 1) + 365 * DAY });
   for (let day = 0; day < CAL_DAYS; day++) {

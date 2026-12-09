@@ -52,6 +52,11 @@ const PREVIOUS_REALM: Partial<Record<Realm, Realm>> = {
   immortal: "sovereign",
 };
 
+/** The realm a breakthrough from `realm` enters; undefined from Immortal. */
+export function nextRealm(realm: Realm): Realm | undefined {
+  return NEXT_REALM[realm];
+}
+
 /** The realm a repent drops to (rulings 101-102); undefined below Nascent Soul. */
 export function previousRealm(realm: Realm): Realm | undefined {
   return PREVIOUS_REALM[realm];
@@ -195,8 +200,10 @@ export interface ProgressState {
   locks: Partial<Record<Realm, number>>;
   /** Disciplines studied beside the core, named from Spirit Realm on (ruling 201). */
   studied: string[];
-  /** The cultivator's own discipline, named from Void God on (ruling 201). */
+  /** The cultivator's own discipline, named from Spirit Realm on and required before its breakthrough (rulings 201, 241). */
   ownDiscipline: string | null;
+  /** What the own discipline is and its scope (ruling 241); null until described. */
+  ownDescription: string | null;
   steps: ProgressStep[];
   pendingRolls: Record<string, PendingBreakthroughRoll>;
   legendaryRolls: { none: number; legendary: number };
@@ -220,6 +227,7 @@ export function initialProgress(): ProgressState {
     locks: {},
     studied: [],
     ownDiscipline: null,
+    ownDescription: null,
     steps: [],
     pendingRolls: {},
     legendaryRolls: { none: 0, legendary: 0 },
@@ -300,16 +308,21 @@ function leftovers(s: CultivatorState, realm: Realm): Entry[] {
   return entries(s, realm).filter((e) => live(e) && (e[1].status === "open" || e[1].status === "failed"));
 }
 
+/** The own discipline is named and described (ruling 241). */
+export function ownDisciplineDecided(s: CultivatorState): boolean {
+  return s.progress.ownDiscipline !== null && s.progress.ownDescription !== null;
+}
+
 /**
- * Whether a tribulation can be declared now (rulings 89, 201): never in Qi
- * Condensation; in Spirit Realm once a studied discipline is named, and from
- * Void God on once the own discipline is named.
+ * Whether a tribulation can be declared now (rulings 89, 201, 241): never in
+ * Qi Condensation; in Spirit Realm once a studied discipline is named, and
+ * from Void God on once the own discipline is named and described.
  */
 export function checkDeclarable(s: CultivatorState): void {
   const realm = s.main.realm;
   if (realm === "qi_condensation") violate("no_tribulations_here", "Qi Condensation has no tribulations: choosing your three areas is its tribulation");
   if (REALM_STEP[realm] >= 2 && s.progress.studied.length === 0) violate("name_disciplines_first", "name at least one new discipline to study before Spirit Realm's tribulations");
-  if (REALM_STEP[realm] >= 3 && s.progress.ownDiscipline === null) violate("name_own_discipline_first", "name your own discipline before Void God's tribulations");
+  if (REALM_STEP[realm] >= 3 && !ownDisciplineDecided(s)) violate("name_own_discipline_first", "name and describe your own discipline before this realm's tribulations");
 }
 
 /** Whether a tribulation can be claimed now: a set realm's only once the set is locked (rulings 79, 89, 199). */
@@ -338,8 +351,8 @@ export interface NextStep {
   /** Everything holds (areas decided, tribulations completed, choice made, set locked): it happens at once (ruling 169: no Qi threshold). */
   ready: boolean;
   /** What's still missing besides Qi, for the character screen. */
-  /** "lock_areas": all three decided, waiting for the cultivator to lock them (ruling 133). */
-  missing: "areas" | "lock_areas" | "tribulations" | "choice" | "lock" | null;
+  /** "lock_areas": all three decided, waiting for the cultivator to lock them (ruling 133). "discipline": Spirit Realm's breakthrough waits for the own discipline (ruling 241). */
+  missing: "areas" | "lock_areas" | "tribulations" | "choice" | "lock" | "discipline" | null;
 }
 
 /** The highest Core Formation level its set's share reaches (rulings 78, 102). */
@@ -381,6 +394,8 @@ export function nextStep(s: CultivatorState, rules: RulesConfig = RULES_V1): Nex
       const set = setEntries(s, realm);
       // At least one completed tribulation (ruling 95): a set emptied by deletions never transcends.
       const done = set.length > 0 && set.every(([, t]) => t.status === "passed" && t.completedAt !== null);
+      // Spirit Realm's breakthrough waits for the own discipline, so Void God starts with it decided (ruling 241).
+      if (done && realm === "spirit_realm" && !ownDisciplineDecided(s)) return step("breakthrough", false, "discipline");
       return step("breakthrough", done, "tribulations");
     }
     default:
@@ -614,6 +629,7 @@ function changeCoreDiscipline(s: CultivatorState, at: number): void {
   p.locks = {};
   p.studied = [];
   p.ownDiscipline = null;
+  p.ownDescription = null;
   record(s, at, "restart");
 }
 
@@ -671,32 +687,82 @@ export function onSetLocked(s: CultivatorState, e: EventOf<"NascentSoulLocked" |
   p.lockedAt = e.at;
 }
 
-/** Name new disciplines studied beside the core (ruling 201), from Spirit Realm on; free, and more can be added later. */
-export function onDisciplinesStudied(s: CultivatorState, e: EventOf<"DisciplinesStudied">): void {
+/** Add studied disciplines (rulings 201, 241): non-empty, not the core (ignoring case), new ones only; the names actually added. */
+function addStudied(s: CultivatorState, disciplines: readonly string[]): string[] {
   const p = s.progress;
-  if (REALM_STEP[s.main.realm] < 2) violate("not_step_two", "new disciplines are named from Spirit Realm on");
   const norm = (x: string) => x.trim().toLowerCase();
   const core = p.areas.main === null ? null : norm(p.areas.main);
   const fresh: string[] = [];
-  for (const d of e.disciplines) {
+  for (const d of disciplines) {
     const name = d.trim();
     if (name.length === 0) continue;
     if (norm(name) === core) violate("core_discipline", "name a discipline other than your core");
     if (![...p.studied, ...fresh].some((x) => norm(x) === norm(name))) fresh.push(name);
   }
-  if (fresh.length === 0) violate("nothing_new", "these disciplines are already named");
   p.studied.push(...fresh);
+  return fresh;
 }
 
-/** Name or rename the cultivator's own discipline (ruling 201), from Void God on; free, and a rename is logged in the integrity log. */
+/** Name new disciplines studied beside the core (rulings 201, 241), from Nascent Soul on (in advance) or Spirit Realm; free, and more can be added later. */
+export function onDisciplinesStudied(s: CultivatorState, e: EventOf<"DisciplinesStudied">): void {
+  if (REALM_STEP[s.main.realm] < 2 && s.main.realm !== "nascent_soul") violate("not_step_two", "new disciplines are named from Nascent Soul on");
+  if (addStudied(s, e.disciplines).length === 0) violate("nothing_new", "these disciplines are already named");
+}
+
+/** Set the own discipline's description; a change to an existing one is logged (ruling 241). */
+function describeOwn(s: CultivatorState, description: string, at: number): void {
+  const p = s.progress;
+  const text = description.trim();
+  if (text.length === 0) violate("empty_description", "describe the discipline: what it is and its scope");
+  if (p.ownDescription === text) return;
+  if (p.ownDescription !== null) s.main.flags.push({ at, code: "own_discipline_redefined", id: p.ownDiscipline ?? "", detail: text });
+  p.ownDescription = text;
+}
+
+/**
+ * Name or rename the cultivator's own discipline (rulings 201, 241), from
+ * Spirit Realm on, with its description; free, and a rename is logged in the
+ * integrity log. The first naming needs a description unless one exists
+ * (older logs named it without one).
+ */
 export function onOwnDisciplineNamed(s: CultivatorState, e: EventOf<"OwnDisciplineNamed">): void {
   const p = s.progress;
-  if (REALM_STEP[s.main.realm] < 3) violate("not_step_three", "your own discipline is named from Void God on");
+  if (REALM_STEP[s.main.realm] < 2) violate("not_step_three", "your own discipline is named from Spirit Realm on");
   const name = e.name.trim();
   if (name.length === 0) violate("empty_name", "name the discipline");
-  if (p.ownDiscipline === name) violate("discipline_unchanged", "the discipline already has this name");
-  if (p.ownDiscipline !== null) s.main.flags.push({ at: e.at, code: "own_discipline_renamed", id: p.ownDiscipline, detail: name });
+  const description = e.description?.trim();
+  if (p.ownDiscipline === name && (description === undefined || description === p.ownDescription)) violate("discipline_unchanged", "the discipline already has this name");
+  if (p.ownDiscipline !== null && p.ownDiscipline !== name) s.main.flags.push({ at: e.at, code: "own_discipline_renamed", id: p.ownDiscipline, detail: name });
   p.ownDiscipline = name;
+  if (description !== undefined) describeOwn(s, description, e.at);
+}
+
+/** Define, widen or narrow the own discipline (ruling 241): free, logged when it changes; it can never be emptied. */
+export function onOwnDisciplineDescribed(s: CultivatorState, e: EventOf<"OwnDisciplineDescribed">): void {
+  const p = s.progress;
+  if (p.ownDiscipline === null) violate("name_own_discipline_first", "name your own discipline before describing it");
+  if (p.ownDescription === e.description.trim()) violate("discipline_unchanged", "the discipline already has this description");
+  describeOwn(s, e.description, e.at);
+}
+
+/**
+ * An override into Spirit Realm or above carries what that realm assumes
+ * (ruling 242, like the class in ruling 113): a studied discipline, and from
+ * Void God on the own discipline with its description, unless already set.
+ */
+function overrideDisciplines(s: CultivatorState, e: EventOf<"RealmOverride">, into: Realm): void {
+  const p = s.progress;
+  if (REALM_STEP[into] >= 2 && p.studied.length === 0) {
+    if (!e.studied || addStudied(s, e.studied).length === 0) violate("disciplines_required", "an override into Spirit Realm or above names a studied discipline");
+  }
+  if (REALM_STEP[into] >= 3 && !ownDisciplineDecided(s)) {
+    if (!e.ownDiscipline) violate("own_discipline_required", "an override into Void God or above names and describes your own discipline");
+    const name = e.ownDiscipline.name.trim();
+    if (name.length === 0) violate("empty_name", "name the discipline");
+    if (p.ownDiscipline !== null && p.ownDiscipline !== name) s.main.flags.push({ at: e.at, code: "own_discipline_renamed", id: p.ownDiscipline, detail: name });
+    p.ownDiscipline = name;
+    describeOwn(s, e.ownDiscipline.description, e.at);
+  }
 }
 
 /** Advance one level or realm, ignoring Qi and tribulations; free, logged, and with no legendary roll (ruling 84). */
@@ -708,6 +774,7 @@ export function onRealmOverride(s: CultivatorState, e: EventOf<"RealmOverride">,
     if (e.class === undefined) violate("class_required", "an override out of Foundation picks the class");
     chooseClassAtCore(s, e.class, e.at);
   }
+  if (next.kind === "breakthrough") overrideDisciplines(s, e, NEXT_REALM[s.main.realm]!);
   moveOn(s, next.kind, e.at);
   record(s, e.at, "override");
   s.main.flags.push({ at: e.at, code: "realm_override", id: String(s.progress.steps.length) });

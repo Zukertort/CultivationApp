@@ -17,7 +17,7 @@ import {
   type CultivatorState,
   type RulesConfig,
 } from "./index.js";
-import { noWear, strictReplay as replayWith } from "./test-support.js";
+import { noWear, strictReplay as replayWith, OVERRIDE_DISCIPLINES } from "./test-support.js";
 
 // These tests measure Main and tribulation rules, not gear wear (rulings 147, 154).
 const RULES_V1 = noWear(RULES);
@@ -36,7 +36,7 @@ const ev = <T extends GameEvent["type"]>(type: T, at: number, rest: Omit<Extract
 const created = ev("CultivatorCreated", T0, { name: "Ricardo", tzOffsetMinutes: -180, oath: OATH_TEXT });
 const interview = ev("InterviewAnswered", T0, { interests: { main: "Mathematics", body: "BJJ", soul: "" } });
 // Tribulations exist from Foundation on (ruling 89); overrides reach early Core Formation, whose cost is 700 Qi (factor 2; ruling 170).
-const toCore = Array.from({ length: 8 }, (_, i) => ev("RealmOverride", T0 + i + 1, { class: "monk" }));
+const toCore = Array.from({ length: 8 }, (_, i) => ev("RealmOverride", T0 + i + 1, { class: "monk", ...OVERRIDE_DISCIPLINES }));
 // The free robe is taken off so these tests measure ruling 80's loss alone; armor is tested in gear.test.ts.
 const start = [created, ...toCore, ev("GearUnequipped", T0 + 10, { slot: "armor" })];
 /** Declared at day 0 08:00 with a 10-day span: the last quarter starts at day 7 20:00. */

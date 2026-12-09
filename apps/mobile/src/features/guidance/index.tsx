@@ -14,6 +14,7 @@ import { C } from "../../lib/ui";
 
 /** The screen that fixes each situation. */
 const TARGET: Record<GuidanceSituation["kind"], Href> = {
+  discipline_missing: "/trials",
   tribulation_near: "/trials",
   gear_breaking: "/store",
   no_demon: "/soul",

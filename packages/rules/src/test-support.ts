@@ -30,3 +30,9 @@ export function strictReplay(events: readonly GameEvent[], rules: RulesConfig = 
   }
   return s;
 }
+
+/** What an override into Spirit Realm and above carries (ruling 242): fixtures that climb by override pass it every time; it is ignored once set. */
+export const OVERRIDE_DISCIPLINES = {
+  studied: ["Biology"],
+  ownDiscipline: { name: "Biomath", description: "Mathematical models of living systems" },
+};

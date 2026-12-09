@@ -17,7 +17,7 @@ import {
   type CultivatorState,
   legendaryItems,
 } from "./index.js";
-import { strictReplay as replay } from "./test-support.js";
+import { strictReplay as replay, OVERRIDE_DISCIPLINES } from "./test-support.js";
 
 // Day 0 = Monday 2026-11-02 00:00 in Buenos Aires (UTC-3).
 const T0 = Date.UTC(2026, 10, 2, 3);
@@ -30,7 +30,7 @@ const created = ev("CultivatorCreated", T0, { name: "Ricardo", tzOffsetMinutes: 
 const interview = ev("InterviewAnswered", T0, { interests: { main: "BJJ", body: "Gym", soul: "Calm" } });
 const decide = (path: "main" | "body" | "soul", choice: string, at = T0 + H) => ev("AreaDecided", at, { path, choice });
 /** Overrides from Qi Condensation early: the 8th leaves Foundation and picks the class. */
-const overrides = (n: number, from = T0, cls: ClassId = "monk") => Array.from({ length: n }, (_, i) => ev("RealmOverride", from + i + 1, { class: cls }));
+const overrides = (n: number, from = T0, cls: ClassId = "monk") => Array.from({ length: n }, (_, i) => ev("RealmOverride", from + i + 1, { class: cls, ...OVERRIDE_DISCIPLINES }));
 const choose = (cls: ClassId, at: number) => ev("ClassChosen", at, { class: cls });
 const demon = ev("HeartDemonCreated", T0, { demonId: "d", name: "Impatience", positiveTasks: [{ taskId: "breathe", name: "Breathe" }], negativeTasks: [] });
 const task = (id: string, at: number, tags: { alsoBody?: boolean; alsoSoulDemonId?: string } = {}, effort: "quick" | "session" = "session") =>

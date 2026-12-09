@@ -23,7 +23,7 @@ import {
   type CultivatorState,
   legendaryItems,
 } from "./index.js";
-import { strictReplay as replay } from "./test-support.js";
+import { strictReplay as replay, OVERRIDE_DISCIPLINES } from "./test-support.js";
 
 // Day 0 = Monday 2026-11-02 00:00 in Buenos Aires (UTC-3).
 const T0 = Date.UTC(2026, 10, 2, 3);
@@ -36,7 +36,7 @@ const created = ev("CultivatorCreated", T0, { name: "Ricardo", tzOffsetMinutes: 
 const interview = ev("InterviewAnswered", T0, { interests: { main: "Mathematics", body: "BJJ", soul: "Calm" } });
 const decide = (path: "main" | "body" | "soul", choice: string, at = T0 + H) => ev("AreaDecided", at, { path, choice });
 /** Overrides from Qi Condensation early: 4 reach Foundation, 8 Core Formation, 12 Nascent Soul, 13 Spirit Realm. */
-const overrides = (n: number) => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + i + 1, { class: "monk" }));
+const overrides = (n: number) => Array.from({ length: n }, (_, i) => ev("RealmOverride", T0 + i + 1, { class: "monk", ...OVERRIDE_DISCIPLINES }));
 /** A neutral event that lets progression catch up after the test changes balances. */
 const poke = (at: number) => ev("BodyActivityDefined", at, { activityId: `poke${++seq}`, name: `Poke ${seq}`, kind: "exercise" });
 const declare = (id: string, at: number, days = 30) => ev("TribulationDeclared", at, { tribulationId: id, title: id, criteria: `Pass ${id}`, deadline: at + days * DAY });
@@ -630,14 +630,15 @@ describe("faked passes of the current realm (ruling 126)", () => {
 describe("Step 2+ realms (rulings 199-205)", () => {
   const lockSet = (at: number) => ev("TribulationSetLocked", at, {});
   const study = (at: number, ...disciplines: string[]) => ev("DisciplinesStudied", at, { disciplines });
-  const own = (at: number, name: string) => ev("OwnDisciplineNamed", at, { name });
+  const own = (at: number, name: string, description?: string) => ev("OwnDisciplineNamed", at, { name, ...(description ? { description } : {}) });
+  const describe_ = (at: number, description: string) => ev("OwnDisciplineDescribed", at, { description });
   /** n climbs from Qi Condensation: 12 reach Nascent Soul, 13 Spirit Realm, 14 Void God, 18 Immortal (deciding Main is the first level-up). */
   const at = (n: number, qi = 10_000_000) => withQi(replay([created, interview, decide("main", "Mathematics", T0), ...overrides(n - 1)]), qi);
 
-  it("names a studied discipline before Spirit Realm's set, other than the core; more can be added", () => {
-    expect(code(() => applyEvent(at(12), study(T0 + H, "Biology")))).toBe("not_step_two");
-    let s = at(13);
-    expect(where(s)).toEqual(["spirit_realm", null]);
+  it("names a studied discipline from Nascent Soul on (in advance), other than the core; more can be added (ruling 241)", () => {
+    expect(code(() => applyEvent(at(11), study(T0 + H, "Biology")))).toBe("not_step_two");
+    let s = at(12);
+    expect(where(s)).toEqual(["nascent_soul", null]);
     expect(code(() => applyEvent(s, study(T0 + H, "mathematics")))).toBe("core_discipline");
     s = apply(s, study(T0 + H, "Biology"));
     expect(code(() => applyEvent(s, study(T0 + 2 * H, "biology")))).toBe("nothing_new");
@@ -646,7 +647,7 @@ describe("Step 2+ realms (rulings 199-205)", () => {
   });
 
   it("runs Spirit Realm like Nascent Soul: free before the lock, 20 Qi x 8 to add after it, 2,800 Qi per completion, then Void God", () => {
-    let s = apply(at(13, 100_000), study(T0 + H, "Biology"), declare("a", T0 + H, 200), declare("b", T0 + H, 200));
+    let s = apply(at(13, 100_000), own(T0 + H, "Biomath", "Mathematical models of living systems"), declare("a", T0 + H, 200), declare("b", T0 + H, 200));
     expect(code(() => applyEvent(s, claim("a", T0 + 2 * H)))).toBe("not_locked");
     expect(tribulationEditPrice(s, "a", T0 + 3 * H)).toMatchObject({ qi: 0, kind: "unlocked" });
     expect(tribulationAddPrice(s)).toBe(0);
@@ -665,14 +666,40 @@ describe("Step 2+ realms (rulings 199-205)", () => {
     expect(conqueredTribulations(s, "spirit_realm").map((x) => x.tribulationId)).toEqual(["a", "b", "c"]);
   });
 
-  it("names the own discipline before Void God's set; a rename is free and logged", () => {
-    expect(code(() => applyEvent(apply(at(13), study(T0 + H, "Biology")), own(T0 + H, "Biomath")))).toBe("not_step_three");
-    let s = apply(at(14), study(T0 + H, "Biology"));
-    expect(code(() => applyEvent(s, declare("x", T0 + H)))).toBe("name_own_discipline_first");
-    s = apply(s, own(T0 + H, "Biomath"), own(T0 + 2 * H, "Mathematical biology"), declare("x", T0 + 3 * H));
-    expect(s.progress.ownDiscipline).toBe("Mathematical biology");
+  it("names and describes the own discipline from Spirit Realm on; the breakthrough waits for it; renames and redefinitions are free and logged (ruling 241)", () => {
+    expect(code(() => applyEvent(at(12), own(T0 + H, "Biomath", "Models")))).toBe("not_step_three");
+    let s = apply(at(13, 100_000), declare("a", T0 + H, 200), lockSet(T0 + DAY), ...pass("a", T0 + 2 * DAY));
+    expect(where(s)).toEqual(["spirit_realm", null]);
+    expect(nextStep(s)).toMatchObject({ kind: "breakthrough", ready: false, missing: "discipline" });
+    // Named without a description (as older logs did): still waiting.
+    s = apply(s, own(T0 + 3 * DAY, "Biomath"));
+    expect(where(s)).toEqual(["spirit_realm", null]);
+    expect(code(() => applyEvent(s, describe_(T0 + 3 * DAY, "   ")))).toBe("empty_description");
+    s = apply(s, describe_(T0 + 3 * DAY, "Mathematical models of living systems"));
+    expect(where(s)).toEqual(["void_god", null]);
+    expect(flags(s, "own_discipline_redefined")).toHaveLength(0);
+    s = apply(s, own(T0 + 4 * DAY, "Mathematical biology"), describe_(T0 + 4 * DAY, "Models of living systems, from cells to ecosystems"), declare("x", T0 + 4 * DAY));
+    expect([s.progress.ownDiscipline, s.progress.ownDescription]).toEqual(["Mathematical biology", "Models of living systems, from cells to ecosystems"]);
     expect(flags(s, "own_discipline_renamed")).toHaveLength(1);
+    expect(flags(s, "own_discipline_redefined")).toHaveLength(1);
+    expect(code(() => applyEvent(s, describe_(T0 + 5 * DAY, "Models of living systems, from cells to ecosystems")))).toBe("discipline_unchanged");
     expect(s.tribulations.items.x?.realm).toBe("void_god");
+  });
+
+  it("an override into Spirit Realm or above carries a studied discipline, into Void God or above the own one with its description (ruling 242)", () => {
+    const bare = replay([created, interview, decide("main", "Mathematics", T0), ...Array.from({ length: 11 }, (_, i) => ev("RealmOverride", T0 + i + 1, { class: "monk" }))]);
+    expect(where(bare)).toEqual(["nascent_soul", null]);
+    expect(code(() => applyEvent(bare, ev("RealmOverride", T0 + H, {})))).toBe("disciplines_required");
+    expect(code(() => applyEvent(bare, ev("RealmOverride", T0 + H, { studied: ["mathematics"] })))).toBe("core_discipline");
+    let s = apply(bare, ev("RealmOverride", T0 + H, { studied: ["Biology"] }));
+    expect([where(s), s.progress.studied]).toEqual([["spirit_realm", null], ["Biology"]]);
+    expect(code(() => applyEvent(s, ev("RealmOverride", T0 + 2 * H, {})))).toBe("own_discipline_required");
+    s = apply(s, ev("RealmOverride", T0 + 2 * H, { ownDiscipline: { name: "Biomath", description: "Models of living systems" } }));
+    expect(where(s)).toEqual(["void_god", null]);
+    expect([s.progress.ownDiscipline, s.progress.ownDescription]).toEqual(["Biomath", "Models of living systems"]);
+    // Already set: later overrides need nothing.
+    s = apply(s, ev("RealmOverride", T0 + 3 * H, {}));
+    expect(where(s)).toEqual(["golden_god", null]);
   });
 
   it("climbs by override to Immortal, which never breaks through: no lock, and each completed tribulation adds to the tally and the hall of fame", () => {
@@ -681,7 +708,7 @@ describe("Step 2+ realms (rulings 199-205)", () => {
     expect(nextStep(s)).toBeNull();
     expect(code(() => applyEvent(s, ev("RealmOverride", T0 + H, {})))).toBe("final_realm");
     expect(code(() => applyEvent(s, lockSet(T0 + H)))).toBe("not_set_realm");
-    s = apply(s, study(T0 + H, "Biology"), own(T0 + H, "Biomath"), declare("i1", T0 + H, 100), declare("i2", T0 + H, 100));
+    s = apply(s, declare("i1", T0 + H, 100), declare("i2", T0 + H, 100));
     expect(tribulationAddPrice(s)).toBe(0);
     s = apply(s, ...pass("i1", T0 + 2 * DAY));
     // 256K per completion.
@@ -694,14 +721,14 @@ describe("Step 2+ realms (rulings 199-205)", () => {
   });
 
   it("changes the core discipline from Spirit Realm on like ruling 91: back to early Core Formation, which unlocks the class", () => {
-    let s = apply(at(13), study(T0 + H, "Biology"), declare("a", T0 + H, 200));
+    let s = apply(at(13), declare("a", T0 + H, 200));
     expect(code(() => applyEvent(s, ev("ClassChosen", T0 + H, { class: "bard" })))).toBe("class_locked");
     const qi = s.qi;
     s = apply(s, decide("main", "Physics", T0 + 2 * H));
     expect(where(s)).toEqual(["core_formation", "early"]);
     expect(qi - s.qi).toBe(275 * 8);
     expect(s.tribulations.items.a?.status).toBe("closed");
-    expect([s.progress.studied, s.progress.ownDiscipline]).toEqual([[], null]);
+    expect([s.progress.studied, s.progress.ownDiscipline, s.progress.ownDescription]).toEqual([[], null, null]);
     s = apply(s, ev("ClassChosen", T0 + 3 * H, { class: "bard" }));
     expect(s.class.id).toBe("bard");
   });
@@ -715,7 +742,7 @@ describe("Step 2+ realms (rulings 199-205)", () => {
   });
 
   it("restores the set realm's lock when a repent returns there", () => {
-    let s = apply(at(13, 100_000), study(T0 + H, "Biology"), declare("a", T0 + H, 200), lockSet(T0 + DAY), ...pass("a", T0 + 2 * DAY));
+    let s = apply(at(13, 100_000), own(T0 + H, "Biomath", "Models"), declare("a", T0 + H, 200), lockSet(T0 + DAY), ...pass("a", T0 + 2 * DAY));
     expect(where(s)).toEqual(["void_god", null]);
     expect(s.progress.lockedAt).toBeNull();
     s = apply(s, repent(T0 + 3 * DAY, ["a"]));

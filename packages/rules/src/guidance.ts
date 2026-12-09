@@ -5,15 +5,17 @@
  * static one uses fixed text, a later LLM one may rephrase. "Now" is the
  * state's clock: the app advances it before asking.
  */
-import { RULES_V1, type RulesConfig } from "./config.js";
+import { REALM_STEP, RULES_V1, type RulesConfig } from "./config.js";
 import type { CultivatorState } from "./engine.js";
 import { gearWarnings } from "./gear.js";
 import { armorAtRisk, armorCare } from "./gear-alerts.js";
 import { mainQuestStatus, mainTaskStatus, staleTasks, taskTimeAlerts } from "./main.js";
+import { nextStep, ownDisciplineDecided } from "./realm.js";
 import { awaitingCompletion, openTribulationDeadlines, tribulationStatus } from "./tribulation.js";
 import { MINUTE, nextLocalMidnight } from "./time.js";
 
 export type GuidanceSituation =
+  | { kind: "discipline_missing"; which: "studied" | "own" }
   | { kind: "tribulation_near"; tribulationId: string; title: string; deadline: number }
   | { kind: "gear_breaking" }
   | { kind: "no_demon" }
@@ -35,6 +37,11 @@ export function guidanceSituations(state: CultivatorState, rules: RulesConfig = 
   const now = state.clock;
   const out: GuidanceSituation[] = [];
   const realm = state.main.realm;
+
+  // Before anything else in the realm (rulings 241, 242): what it assumes, after an override or with the set done.
+  const step = REALM_STEP[realm];
+  if (step >= 2 && state.progress.studied.length === 0) out.push({ kind: "discipline_missing", which: "studied" });
+  else if ((step >= 3 && !ownDisciplineDecided(state)) || nextStep(state, rules)?.missing === "discipline") out.push({ kind: "discipline_missing", which: "own" });
 
   for (const { tribulationId, deadline } of openTribulationDeadlines(state)) {
     if (deadline >= now && deadline - now <= g.tribulationHours * HOUR) out.push({ kind: "tribulation_near", tribulationId, title: state.tribulations.items[tribulationId]!.title, deadline });

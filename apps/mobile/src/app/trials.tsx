@@ -18,7 +18,7 @@ import {
   tribulationStatus,
   type Tribulation,
 } from "@cultivation/rules";
-import { DisciplinesCard } from "../features/disciplines";
+import { DisciplinesCard, disciplineMissing } from "../features/disciplines";
 import { useAdvice, useAdvisor } from "../lib/advisor";
 import { CompletionCard } from "../lib/completion";
 import { EvidencePicker } from "../lib/evidence";
@@ -79,10 +79,13 @@ export default function Trials() {
   const status = realmStatus(state);
   const { entered } = useLocalSearchParams<{ entered?: string }>();
   const intro = REALM_INTRO[realm];
+  // What the realm assumes comes before anything else in it (rulings 241, 242).
+  const discFirst = disciplineMissing(state) !== null;
 
   return (
     <Screen>
       <CompletionCard />
+      {discFirst ? <DisciplinesCard /> : null}
       {entered === realm && intro ? (
         <Card title={`Breakthrough: ${words(realm)}`}>
           <T>{intro.next}</T>
@@ -103,7 +106,7 @@ export default function Trials() {
         {status.tally !== null ? <T style={{ color: C.gold }}>{`Immortal tally: ${status.tally} tribulation${status.tally === 1 ? "" : "s"} completed`}</T> : null}
       </Card>
 
-      <DisciplinesCard />
+      {discFirst ? null : <DisciplinesCard />}
 
       <Note text={note?.text ?? null} error={note?.error} />
 

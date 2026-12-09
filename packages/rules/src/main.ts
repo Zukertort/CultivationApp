@@ -150,6 +150,7 @@ export interface IntegrityFlag {
     | "demon_deleted"
     | "demon_renamed"
     | "own_discipline_renamed"
+    | "own_discipline_redefined"
     | "date_churn";
   /** The task or tribulation; the progression step for an override; the realm left for a repent or death; the quest for a revival. */
   id: string;

@@ -17,6 +17,7 @@ const MISSING: Record<string, string> = {
   tribulations: "Pass the realm's tribulations.",
   choice: "Make the end-of-Foundation choice: form your core and pick a class.",
   lock: "Lock the realm's set (Trials, the ⚡ button).",
+  discipline: "Name and describe your own discipline (Trials): the breakthrough waits for it.",
 };
 
 export default function RealmScreen() {

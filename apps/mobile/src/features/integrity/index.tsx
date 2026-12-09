@@ -50,6 +50,8 @@ export function describeFlag(state: CultivatorState, f: IntegrityFlag): string {
       return `Heart demon renamed to "${n}"`;
     case "own_discipline_renamed":
       return `Own discipline renamed from "${f.id}" to "${f.detail ?? "?"}"`;
+    case "own_discipline_redefined":
+      return `Own discipline "${f.id}" redefined: ${f.detail ?? "?"}`;
     case "date_churn":
       return `The date of ${f.detail === "quest" ? "quest" : "task"} "${n}" moved 3 or more times in 30 days`;
   }

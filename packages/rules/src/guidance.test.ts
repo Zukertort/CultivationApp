@@ -50,4 +50,15 @@ describe("Cultivator Guidance (ruling 229)", () => {
     expect(g.filter((x) => x.kind === "timed_task").map((x) => (x.kind === "timed_task" ? x.name : ""))).toEqual(["Call the bank"]);
     expect(g.map((x) => x.kind)).not.toContain("no_tasks");
   });
+
+  it("a realm's missing disciplines come before anything else (rulings 241, 242)", () => {
+    const climb = Array.from({ length: 13 }, (_, k) => ev("RealmOverride", T0 + k + 1, { class: "monk", studied: ["Biology"] }));
+    const spirit = at([created, ...climb, demon(T0 + 20)], T0 + H);
+    expect(spirit.main.realm).toBe("spirit_realm");
+    expect(kinds(spirit)).not.toContain("discipline_missing");
+    // A log from before ruling 242 entered Spirit Realm by override with nothing named.
+    const legacy = structuredClone(spirit);
+    legacy.progress.studied = [];
+    expect(guidanceSituations(legacy, RULES_V1)[0]).toEqual({ kind: "discipline_missing", which: "studied" });
+  });
 });
