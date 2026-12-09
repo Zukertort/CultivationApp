@@ -220,7 +220,7 @@ export function Segmented<V extends string>({ value, options, onChange }: { valu
     <View style={s.seg}>
       {options.map((o) => (
         <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.segItem, o.value === value && s.segActive]}>
-          <Text style={[s.btnText, { color: o.value === value ? C.bg : C.text }]}>{o.label}</Text>
+          <Text style={[s.btnText, { color: o.value === value ? C.bg : C.text, textAlign: "center" }]}>{o.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -330,7 +330,7 @@ const s = StyleSheet.create({
   btnText: { color: C.bg, fontWeight: "700", fontSize: 14 },
   input: { color: C.text, backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderRadius: 10, padding: 10, fontSize: 15 },
   seg: { flexDirection: "row", borderWidth: 1, borderColor: C.border, borderRadius: 10, overflow: "hidden" },
-  segItem: { flex: 1, paddingVertical: 8, alignItems: "center" },
+  segItem: { flex: 1, paddingVertical: 8, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
   segActive: { backgroundColor: C.gold },
   chip: { borderWidth: 1, borderColor: C.border, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12 },
   chipOn: { backgroundColor: C.gold, borderColor: C.gold },
