@@ -251,6 +251,24 @@ export const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 /** "core_formation" -> "Core formation". */
 export const words = (id: string) => cap(id.replace(/_/g, " "));
 
+/**
+ * An on/off option (ruling 239): a button, gold when on, outlined when off, with no checkbox.
+ * Every checkbox-style choice uses it; picking one of many stays a Chip or Segmented.
+ */
+export function Toggle({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on, disabled: !!disabled }}
+      onPress={() => onChange(!on)}
+      disabled={disabled}
+      style={({ pressed }) => [s.btn, !on && s.btnGhost, (pressed || disabled) && { opacity: 0.6 }]}
+    >
+      <Text style={[s.btnText, !on && { color: C.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** A small toggle, for picking one of many options that don't fit a segmented control. */
 export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
   return (

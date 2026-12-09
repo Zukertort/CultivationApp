@@ -4,7 +4,7 @@ import * as Crypto from "expo-crypto";
 import { DAY, RULES_V1, demonCounts, demonDeletionPreview, localDay, newDemonPrompt, soulRollsLeft, type CultivatorState, type HeartDemon } from "@cultivation/rules";
 import { useAdvice } from "../lib/advisor";
 import { useStore } from "../lib/store";
-import { Button, C, Card, Chip, Field, Meter, Note, Row, SOUL_HEX, Screen, Spot, T, cap, relative, useSpotlight } from "../lib/ui";
+import { Button, C, Card, Field, Meter, Note, Row, SOUL_HEX, Screen, Spot, T, Toggle, cap, relative, useSpotlight } from "../lib/ui";
 
 const W = RULES_V1.soul.weakening;
 
@@ -90,7 +90,7 @@ function Session({ onResult }: { onResult: (ok: boolean, text: string) => void }
       </T>
       <Row>
         {demons.map(([id, d]) => (
-          <Chip key={id} label={`${d.name}${d.defeated ? " (defeated)" : ""}`} on={!unticked.has(id)} onPress={() => toggle(id)} />
+          <Toggle key={id} label={`${d.name}${d.defeated ? " (defeated)" : ""}`} on={!unticked.has(id)} onChange={() => toggle(id)} />
         ))}
       </Row>
       <T muted>
