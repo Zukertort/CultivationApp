@@ -26,7 +26,7 @@ import { violate } from "./errors.js";
 import { workDays } from "./main.js";
 import { DAY } from "./time.js";
 import { realmFactor, realmQiBase } from "./factor.js";
-import type { Tribulation } from "./tribulation.js";
+import type { EvidenceRef, Tribulation } from "./tribulation.js";
 
 export const LEVELS = ["early", "mid", "late", "great_circle"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -1060,6 +1060,53 @@ export function conqueredTribulations(state: CultivatorState, realm?: Realm): Co
     }
   }
   return out;
+}
+
+export interface HallEntry {
+  tribulationId: string;
+  title: string;
+  criteria: string;
+  /** The realm it was declared in. */
+  realm: Realm;
+  declaredAt: number;
+  passedAt: number;
+  completedAt: number;
+  /** The claim's evidence and any added later (ruling 237). */
+  evidence: EvidenceRef[];
+  /**
+   * What it counted toward: the breakthrough (or Immortal tally step) that consumed it, with the realm that step
+   * entered; "pending" while it still counts toward the current realm's breakthrough; "none" when a core discipline
+   * change closed it before any breakthrough (ruling 91).
+   */
+  counted: { kind: "step"; step: number; at: number; tally: boolean; entered: Realm } | { kind: "pending"; toward: Realm | null } | { kind: "none" };
+}
+
+/**
+ * The Hall of Fame (rulings 96, 203, 237): every completed tribulation,
+ * newest first, with its dates, evidence and the breakthrough it counted
+ * toward, plus the Immortal tally. Repented breakthroughs don't count
+ * (ruling 107): a tribulation a repent marked as faked is failed and leaves;
+ * one only a repented step consumed shows what it counts toward now.
+ */
+export function hallOfFame(state: CultivatorState): { entries: HallEntry[]; immortalTally: number } {
+  const consumedBy = new Map<string, ProgressStep>();
+  for (const step of state.progress.steps) {
+    if (step.repented) continue;
+    for (const id of step.tribulations) consumedBy.set(id, step);
+  }
+  const entries: HallEntry[] = [];
+  for (const [id, t] of Object.entries(state.tribulations.items)) {
+    if (t.status !== "passed" || t.completedAt === null || t.passedAt === null) continue;
+    const step = consumedBy.get(id);
+    const counted: HallEntry["counted"] = step
+      ? { kind: "step", step: step.step, at: step.at, tally: step.kind === "tally", entered: step.realm }
+      : t.closedAt === null && t.realm === state.main.realm
+        ? { kind: "pending", toward: NEXT_REALM[t.realm] ?? null }
+        : { kind: "none" };
+    entries.push({ tribulationId: id, title: t.title, criteria: t.criteria, realm: t.realm, declaredAt: t.declaredAt, passedAt: t.passedAt, completedAt: t.completedAt, evidence: t.evidenceRefs, counted });
+  }
+  entries.sort((a, b) => b.completedAt - a.completedAt || b.passedAt - a.passedAt);
+  return { entries, immortalTally: immortalTally(state) };
 }
 
 export interface RealmStatus {

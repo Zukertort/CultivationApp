@@ -188,6 +188,8 @@ export interface TribulationRules {
   deleteFailedQi: number;
   /** Step 2+: declaring a tribulation after the set is locked costs this times the realm factor (ruling 200). */
   addAfterLockQi: number;
+  /** Evidence references a tribulation keeps at most, the claim's and those added later (ruling 237). */
+  maxEvidence: number;
   /** A passed tribulation's item roll (ruling 68): its chance, and at most one roll per `cooldownDays`. */
   item: { chance: number; cooldownDays: number };
   /** Push alerts before a deadline, in hours. */
@@ -480,7 +482,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.34.0",
+  version: "1.35.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -669,6 +671,8 @@ export const RULES_V1: RulesConfig = Object.freeze({
     deleteOpenExtra: 0.02,
     deleteFailedQi: 40,
     addAfterLockQi: 20,
+    // The hall of fame keeps at most this many evidence references per tribulation, the claim's included (ruling 237).
+    maxEvidence: 30,
     item: { chance: 0.5, cooldownDays: 7 },
     alertHours: [72, 48, 24, 1],
   },

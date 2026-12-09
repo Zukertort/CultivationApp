@@ -9,6 +9,7 @@ import {
   awaitingCompletion,
   breakthroughRollOutcome,
   stepAhead,
+  hallOfFame,
   classBonus,
   classDropChance,
   conqueredTribulations,
@@ -793,5 +794,44 @@ describe("the breakthrough heads-up (ruling 240)", () => {
     expect(stepAhead(s)).toEqual({ kind: "breakthrough", realm: "void_god", level: null, completionsLeft: 1, missing: [], closes: [] });
     s = apply(s, ...pass("b", T0 + 3 * DAY));
     expect([where(s), stepAhead(s)]).toEqual([["void_god", null], null]);
+  });
+});
+
+describe("the Hall of Fame (rulings 96, 203, 237)", () => {
+  const addEvidence = (id: string, at: number, n = 1) =>
+    ev("TribulationEvidenceAdded", at, { tribulationId: id, evidence: Array.from({ length: n }, (_, k) => ({ kind: "link" as const, ref: `https://example.com/${id}/${k}` })) });
+
+  it("lists completed tribulations newest first with the breakthrough each counted toward", () => {
+    let s = apply(withQi(foundation(), 10_000), declare("a", T0 + 3 * H), declare("b", T0 + 3 * H), declare("c", T0 + 3 * H), declare("d", T0 + 3 * H));
+    s = apply(s, ...pass("a", T0 + DAY), ...pass("b", T0 + 2 * DAY), ...pass("c", T0 + 3 * DAY), formCore(T0 + 4 * DAY));
+    s = apply(s, declare("e", T0 + 5 * DAY, 300), ...pass("e", T0 + 6 * DAY));
+    const hall = hallOfFame(s);
+    expect(hall.entries.map((x) => x.tribulationId)).toEqual(["e", "c", "b", "a"]);
+    expect(hall.entries[0]!.counted).toEqual({ kind: "pending", toward: "nascent_soul" });
+    expect(hall.entries[1]!.counted).toMatchObject({ kind: "step", tally: false, entered: "core_formation", at: T0 + 4 * DAY });
+    expect(hall.entries[3]).toMatchObject({ realm: "foundation_establishment", declaredAt: T0 + 3 * H, passedAt: T0 + DAY, completedAt: T0 + DAY });
+    expect(hall.immortalTally).toBe(0);
+  });
+
+  it("evidence added later is a record only: no completion, no fast track, no reward", () => {
+    let s = apply(foundation(), declare("a", T0 + 3 * H), claim("a", T0 + DAY));
+    expect(code(() => applyEvent(apply(s, declare("o", T0 + DAY)), addEvidence("o", T0 + 2 * DAY)))).toBe("not_passed");
+    const before = s;
+    s = apply(s, addEvidence("a", T0 + 2 * DAY));
+    const t = s.tribulations.items.a!;
+    expect([t.completedAt, t.evidence, t.evidenceRefs.map((x) => x.later)]).toEqual([null, 0, [true]]);
+    expect([s.qi, s.gold, flags(s, "fast_track_claim").length, s.progress.level]).toEqual([before.qi, before.gold, 0, before.progress.level]);
+    expect(code(() => applyEvent(s, addEvidence("a", T0 + 3 * DAY, 10)))).toBeUndefined();
+    s = apply(s, addEvidence("a", T0 + 3 * DAY, 10), addEvidence("a", T0 + 3 * DAY, 10), addEvidence("a", T0 + 3 * DAY, 9));
+    expect(s.tribulations.items.a!.evidenceRefs).toHaveLength(30);
+    expect(code(() => applyEvent(s, addEvidence("a", T0 + 4 * DAY)))).toBe("too_much_evidence");
+  });
+
+  it("keeps Immortal's tally steps and leaves out a pass a repent marked as faked (ruling 107)", () => {
+    let s = withQi(replay([created, interview, decide("main", "Mathematics", T0), ...overrides(17)]), 1_000_000);
+    s = apply(s, declare("i1", T0 + H, 100), ...pass("i1", T0 + 2 * DAY));
+    expect(hallOfFame(s)).toMatchObject({ immortalTally: 1, entries: [{ tribulationId: "i1", counted: { kind: "step", tally: true, entered: "immortal" } }] });
+    const ns = apply(honestNascent(), repent(T0 + 7 * DAY, ["a"]));
+    expect(hallOfFame(ns).entries.map((x) => x.tribulationId)).not.toContain("a");
   });
 });

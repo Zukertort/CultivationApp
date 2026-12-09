@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert, View } from "react-native";
 import type { ClassId } from "@cultivation/schema";
+import { HallOfFameLink } from "../features/hall";
 import { DAY, RULES_V1, completionCost, conqueredTribulations, foundationPasses, isSetRealm, realmFactor, realmStatus } from "@cultivation/rules";
 import { useAdmin } from "../lib/admin";
 import { ClassPicker } from "../lib/classes";
@@ -206,17 +207,19 @@ function History() {
   );
 }
 
+/** The hall's summary here; the full Hall of Fame is its own screen (ruling 237). */
 function HallOfFame() {
   const { state } = useStore();
   const conquered = conqueredTribulations(state);
   if (conquered.length === 0) return null;
   return (
     <Card title="Conquered tribulations">
-      {conquered.map((t) => (
+      {conquered.slice(-3).reverse().map((t) => (
         <T key={`${t.step}-${t.tribulationId}`}>
           {t.title} <T muted>· {words(t.realm)} · {when(t.passedAt)}</T>
         </T>
       ))}
+      <HallOfFameLink />
     </Card>
   );
 }

@@ -73,6 +73,7 @@ import {
   initialTribulations,
   onTribulationClaimed,
   onTribulationCompleted,
+  onTribulationEvidenceAdded,
   onTribulationDeclared,
   onTribulationDeleted,
   onTribulationDropRolled,
@@ -802,6 +803,7 @@ const handlers: { [T in GameEvent["type"]]: Handler<T> } = {
   TribulationRescheduled: onTribulationRescheduled,
   TribulationClaimed: onTribulationClaimed,
   TribulationCompleted: onTribulationCompleted,
+  TribulationEvidenceAdded: onTribulationEvidenceAdded,
   TribulationDropRolled: (s, e) => {
     if (!onTribulationDropRolled(s, e)) s.anomalies.push({ at: e.at, code: "orphan_tribulation_drop_roll" });
   },

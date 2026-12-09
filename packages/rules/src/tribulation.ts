@@ -9,7 +9,7 @@
  * outcome is a passed tribulation's item roll, rolled by the server and
  * stored in the event.
  */
-import type { EventOf, MainQuestDrop } from "@cultivation/schema";
+import type { ClaimEvidence, EventOf, MainQuestDrop } from "@cultivation/schema";
 import { RULES_V1, type Realm, type RulesConfig } from "./config.js";
 import type { CultivatorState } from "./engine.js";
 import { earnClassDrop } from "./class.js";
@@ -54,8 +54,16 @@ export interface Tribulation {
   completedAt: number | null;
   completedBy: "qi" | "evidence" | null;
   edits: number;
-  /** Evidence references attached to the claim. */
+  /** Evidence references attached to the claim (the Foundation fast track reads this count; ruling 76). */
   evidence: number;
+  /** Every evidence reference, the claim's and those added later for the hall of fame (ruling 237); a record only. */
+  evidenceRefs: EvidenceRef[];
+}
+
+/** An evidence reference and when it was attached; `later` when added after the claim (ruling 237). */
+export interface EvidenceRef extends ClaimEvidence {
+  at: number;
+  later: boolean;
 }
 
 export interface PendingTribulationRoll {
@@ -264,6 +272,7 @@ export function onTribulationDeclared(s: CultivatorState, e: EventOf<"Tribulatio
     completedBy: null,
     edits: 0,
     evidence: 0,
+    evidenceRefs: [],
   };
 }
 
@@ -325,6 +334,7 @@ export function onTribulationClaimed(s: CultivatorState, e: EventOf<"Tribulation
   t.passedAt = e.at;
   t.due = null;
   t.evidence = e.evidence?.length ?? 0;
+  t.evidenceRefs = (e.evidence ?? []).map((x) => ({ ...x, at: e.at, later: false }));
   markActivity(s.main, "main", e.at);
   s.main.flags.push({ at: e.at, code: "tribulation_claimed", id: e.tribulationId, detail: e.llmReview === "done" ? "reviewed" : "self_reported" });
   if (t.realm === "foundation_establishment" && t.evidence > 0) {
@@ -465,4 +475,16 @@ export function tribulationDeadlineAlerts(state: CultivatorState, rules: RulesCo
     }
   }
   return out.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * Add evidence to a passed tribulation later (ruling 237): a record for the
+ * hall of fame only. It never pays a completion, never triggers the
+ * Foundation fast track and changes no reward; the claim's own count stays.
+ */
+export function onTribulationEvidenceAdded(s: CultivatorState, e: EventOf<"TribulationEvidenceAdded">, rules: RulesConfig): void {
+  const t = get(s, e.tribulationId);
+  if (t.status !== "passed") violate("not_passed", "evidence is added later only to a passed tribulation");
+  if (t.evidenceRefs.length + e.evidence.length > rules.tribulations.maxEvidence) violate("too_much_evidence", `a tribulation keeps at most ${rules.tribulations.maxEvidence} pieces of evidence`);
+  t.evidenceRefs.push(...e.evidence.map((x) => ({ ...x, at: e.at, later: true })));
 }
