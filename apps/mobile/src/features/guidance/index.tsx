@@ -21,6 +21,7 @@ const TARGET: Record<GuidanceSituation["kind"], Href> = {
   demon_rising: "/soul",
   companion_hungry: "/tasks",
   claim_ready: "/trials",
+  step_ahead: "/trials",
   no_tribulations: "/trials",
   no_tasks: "/tasks",
   paths_undecided: "/realm",

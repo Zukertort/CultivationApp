@@ -5,12 +5,12 @@
  * static one uses fixed text, a later LLM one may rephrase. "Now" is the
  * state's clock: the app advances it before asking.
  */
-import { REALM_STEP, RULES_V1, type RulesConfig } from "./config.js";
+import { REALM_STEP, RULES_V1, type Realm, type RulesConfig } from "./config.js";
 import type { CultivatorState } from "./engine.js";
 import { gearWarnings } from "./gear.js";
 import { armorAtRisk, armorCare } from "./gear-alerts.js";
 import { mainQuestStatus, mainTaskStatus, staleTasks, taskTimeAlerts } from "./main.js";
-import { nextStep, ownDisciplineDecided } from "./realm.js";
+import { nextStep, ownDisciplineDecided, stepAhead, type Level } from "./realm.js";
 import { awaitingCompletion, openTribulationDeadlines, tribulationStatus } from "./tribulation.js";
 import { MINUTE, nextLocalMidnight } from "./time.js";
 
@@ -22,6 +22,7 @@ export type GuidanceSituation =
   | { kind: "demon_rising"; demonId: string; name: string; hp: number; defeated: boolean }
   | { kind: "companion_hungry"; tier: CultivatorState["companion"]["tier"] }
   | { kind: "claim_ready"; tribulationId: string; title: string }
+  | { kind: "step_ahead"; step: "level" | "breakthrough"; realm: Realm; level: Level | null }
   | { kind: "no_tribulations" }
   | { kind: "no_tasks" }
   | { kind: "paths_undecided" }
@@ -60,6 +61,9 @@ export function guidanceSituations(state: CultivatorState, rules: RulesConfig = 
   if (c.food <= rules.tiers[c.tier].capacity * g.companionFraction) out.push({ kind: "companion_hungry", tier: c.tier });
 
   for (const a of awaitingCompletion(state, rules)) if (a.ready) out.push({ kind: "claim_ready", tribulationId: a.tribulationId, title: a.title });
+  // The next completion levels up or breaks through (ruling 240), at the same priority as a claim ready to complete.
+  const ahead = stepAhead(state, rules);
+  if (ahead && ahead.completionsLeft === 1) out.push({ kind: "step_ahead", step: ahead.kind, realm: ahead.realm, level: ahead.level });
 
   if (realm !== "qi_condensation") {
     const active = Object.keys(state.tribulations.items).some((id) => {

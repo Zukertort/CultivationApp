@@ -64,6 +64,7 @@ export interface Advisor {
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const words = (id: string) => cap(id.replace(/_/g, " "));
 const clock = (at: number) => {
   const d = new Date(at);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -88,6 +89,10 @@ export function guidanceLine(g: GuidanceSituation): string {
       return `My ${cap(g.tier)} is hungry. I should train today.`;
     case "claim_ready":
       return `I have the Qi to complete '${g.title}'. Time to break through.`;
+    case "step_ahead":
+      return g.step === "breakthrough"
+        ? `My next completed tribulation breaks me through to ${words(g.realm)}.`
+        : `My next completed tribulation raises me to ${words(g.realm)}, ${(g.level ?? "").replace(/_/g, " ")}.`;
     case "no_tribulations":
       return "I need to set my next tribulations. If I'm not sure what to aim for, a quest to explore could help me decide.";
     case "no_tasks":
