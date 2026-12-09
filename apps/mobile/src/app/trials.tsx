@@ -21,6 +21,7 @@ import {
   type Tribulation,
 } from "@cultivation/rules";
 import { DisciplinesCard, disciplineMissing } from "../features/disciplines";
+import { HallOfFameLink } from "../features/hall";
 import { useAdvice, useAdvisor } from "../lib/advisor";
 import { CompletionCard } from "../lib/completion";
 import { EvidencePicker } from "../lib/evidence";
@@ -107,6 +108,7 @@ export default function Trials() {
           </>
         ) : null}
         {status.tally !== null ? <T style={{ color: C.gold }}>{`Immortal tally: ${status.tally} tribulation${status.tally === 1 ? "" : "s"} completed`}</T> : null}
+        <HallOfFameLink />
       </Card>
 
       {discFirst ? null : <DisciplinesCard />}

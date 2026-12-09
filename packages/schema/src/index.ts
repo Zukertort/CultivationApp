@@ -498,6 +498,19 @@ export const TribulationClaimed = z.object({
   classDropSlot: GearSlot.optional(),
 });
 
+/**
+ * Adds evidence to a passed tribulation later, for the hall of fame (ruling
+ * 237): photos stay on the phone as local references, links are kept for a
+ * future social check. A record only: it never pays, never completes a claim
+ * (no Foundation fast track) and changes no reward.
+ */
+export const TribulationEvidenceAdded = z.object({
+  ...base,
+  type: z.literal("TribulationEvidenceAdded"),
+  tribulationId: id,
+  evidence: z.array(ClaimEvidence).min(1).max(10),
+});
+
 /** Appended by the server on sync for a claim whose earned item roll has no recorded outcome. */
 export const TribulationDropRolled = z.object({
   ...base,
@@ -846,6 +859,7 @@ export const GameEvent = z.discriminatedUnion("type", [
   TribulationRescheduled,
   TribulationClaimed,
   TribulationCompleted,
+  TribulationEvidenceAdded,
   TribulationDropRolled,
   AreaDecided,
   CoreFormed,
