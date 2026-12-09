@@ -44,6 +44,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
     predictiveBackGestureEnabled: false,
+    // Timed tasks notify at their minute (ruling 236): without this, Android 12+ schedules inexact alarms that One UI holds up to an hour.
+    permissions: ["android.permission.SCHEDULE_EXACT_ALARM"],
   },
   web: {
     favicon: "./assets/favicon.png",

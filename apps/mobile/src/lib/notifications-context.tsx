@@ -10,7 +10,7 @@ import { useSQLiteContext } from "expo-sqlite";
 import { RULES_V1, pushAlertPlan, type PushAlert } from "@cultivation/rules";
 import { getMeta, recentDeliveries, setMeta, type DeliveryRecord } from "./db";
 import { armorActionInput } from "./gear";
-import { dbTag, onGearTap, recordPresented, schedulePlan, scheduleTest, setupNotifications, trackDeliveries, type GearTap, type PermissionState } from "./notify";
+import { askExactAlarms, dbTag, exactAlarmsAllowed, onGearTap, recordPresented, schedulePlan, scheduleTest, setupNotifications, trackDeliveries, type GearTap, type PermissionState } from "./notify";
 import { useStore } from "./store";
 
 interface NotificationsState {
@@ -18,6 +18,10 @@ interface NotificationsState {
   plan: PushAlert[];
   deliveries: DeliveryRecord[];
   sendTest: (minutes: number) => Promise<void>;
+  /** Whether alarms fire at their minute (ruling 236); null until known. */
+  exact: boolean | null;
+  /** Ask for exact alarms (Android's "Alarms & reminders" screen); the plan is rescheduled when granted. */
+  askExact: () => Promise<void>;
 }
 
 const Ctx = createContext<NotificationsState | null>(null);
@@ -27,6 +31,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { state, now, log, ready } = useStore();
   const [permission, setPermission] = useState<NotificationsState["permission"]>("pending");
   const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([]);
+  const [exact, setExact] = useState<boolean | null>(null);
   const lastScheduled = useRef("");
 
   const refreshDeliveries = useCallback(() => {
@@ -35,10 +40,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void setupNotifications().then(setPermission);
+    void exactAlarmsAllowed().then(setExact);
     void recordPresented(db).then(refreshDeliveries);
     const unsubscribe = trackDeliveries(db, refreshDeliveries);
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") void recordPresented(db).then(refreshDeliveries);
+      if (s !== "active") return;
+      void recordPresented(db).then(refreshDeliveries);
+      // Allowed or revoked in Android's settings while away.
+      void exactAlarmsAllowed().then(setExact);
     });
     return () => {
       unsubscribe();
@@ -74,15 +83,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (permission !== "granted") return;
     // Rescheduling cancels everything first, so skip it when nothing changed.
     const names = Object.fromEntries(plan.filter((a) => a.taskId).map((a) => [a.taskId!, state.main.tasks[a.taskId!]?.name ?? ""]));
-    const key = JSON.stringify(plan) + state.companion.tier + JSON.stringify(names);
+    // A change in exact alarms reschedules too: alarms set while inexact stay inexact (ruling 236).
+    const key = JSON.stringify(plan) + state.companion.tier + JSON.stringify(names) + String(exact);
     if (key === lastScheduled.current) return;
     lastScheduled.current = key;
     void schedulePlan(plan, state.companion.tier, dbTag(db), names);
-  }, [db, permission, plan, state.companion.tier, state.main.tasks]);
+  }, [db, permission, plan, state.companion.tier, state.main.tasks, exact]);
 
   const sendTest = useCallback((minutes: number) => scheduleTest(minutes), []);
 
-  const value = useMemo(() => ({ permission, plan, deliveries, sendTest }), [permission, plan, deliveries, sendTest]);
+  const askExact = useCallback(async () => setExact(await askExactAlarms()), []);
+
+  const value = useMemo(() => ({ permission, plan, deliveries, sendTest, exact, askExact }), [permission, plan, deliveries, sendTest, exact, askExact]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

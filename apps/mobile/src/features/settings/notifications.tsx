@@ -48,6 +48,7 @@ export function NotificationSettings() {
 
   return (
     <>
+      <ExactAlarms />
       <BatteryPrompt />
 
       <Card title="Coming pushes">
@@ -83,6 +84,24 @@ export function NotificationSettings() {
       <Note text={note?.text ?? null} error={note?.error} />
 
     </>
+  );
+}
+
+/**
+ * Ruling 236: without the exact-alarm permission Android 12+ delivers alarms up to an hour
+ * late, so a task's time misses its minute. Shown while it's off; Android opens its own switch.
+ */
+function ExactAlarms() {
+  const { exact, askExact, plan } = useNotifications();
+  if (Platform.OS !== "android" || exact !== false) return null;
+  const timed = plan.some((a) => a.kind === "task_time");
+  return (
+    <Card title="Alarms on the minute">
+      <T>
+        {`Android holds this app's alerts for up to an hour unless it may set exact alarms.${timed ? " Your timed tasks need it to notify at their time." : " A task with a time needs it to notify at that time."} In the screen that opens, turn on "Allow setting alarms and reminders".`}
+      </T>
+      <Button label="Allow exact alarms" onPress={() => void askExact()} />
+    </Card>
   );
 }
 

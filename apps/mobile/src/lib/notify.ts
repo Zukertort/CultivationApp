@@ -4,10 +4,11 @@
  * schedules that plan on the device and measures how late the OS delivers.
  *
  * Android delivers DATE triggers "at an approximate time" unless the app holds
- * the exact-alarm permission. These alerts are early warnings (within 5% of a
- * line), so approximate delivery is acceptable and the app doesn't ask for it.
- * Samsung One UI may delay inexact alarms further for apps it puts to sleep;
- * the delivery log below measures that on a real device.
+ * the exact-alarm permission: on Android 12+ an inexact alarm may come up to an
+ * hour late on One UI, which broke the timed tasks' "at that time" (ruling 236).
+ * The app declares SCHEDULE_EXACT_ALARM and asks for it in Settings; with it,
+ * every trigger is exact (setExactAndAllowWhileIdle). The delivery log below
+ * measures what a real device does.
  */
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
@@ -107,6 +108,26 @@ export function alertText(a: PushAlert, companionTier: string, taskName?: string
     case "task_time":
       // The cultivator opted in by setting the time (ruling 225); Main task names only, never a demon's.
       return { title: taskName ? `It's time: ${taskName}` : "A task's time has come", body: "The time I set for this task." };
+  }
+}
+
+/** Whether alarms fire at their minute: Android 12+ needs the exact-alarm permission (ruling 236); elsewhere always true. */
+export async function exactAlarmsAllowed(): Promise<boolean> {
+  if (Platform.OS !== "android") return true;
+  try {
+    return (await Notifications.getExactAlarmPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
+
+/** Open Android's "Alarms & reminders" screen for this app; resolves with the answer when the user comes back. */
+export async function askExactAlarms(): Promise<boolean> {
+  if (Platform.OS !== "android") return true;
+  try {
+    return (await Notifications.requestExactAlarmPermissionsAsync()).granted;
+  } catch {
+    return exactAlarmsAllowed();
   }
 }
 
