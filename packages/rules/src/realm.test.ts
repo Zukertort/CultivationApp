@@ -8,6 +8,7 @@ import {
   applyEvent,
   awaitingCompletion,
   breakthroughRollOutcome,
+  stepAhead,
   classBonus,
   classDropChance,
   conqueredTribulations,
@@ -756,5 +757,41 @@ describe("Step 2+ realms (rulings 199-205)", () => {
       expect(REALM_TRIBULATION_PURPOSE[r].good.length).toBeGreaterThan(0);
       expect(REALM_TRIBULATION_PURPOSE[r].selfCheck).toMatch(/\?$/);
     }
+  });
+});
+
+describe("the breakthrough heads-up (ruling 240)", () => {
+  it("Foundation: the next of three, then the core choice, listing what the breakthrough closes", () => {
+    let s = apply(withQi(foundation(), 10_000), declare("a", T0 + 3 * H), declare("b", T0 + 3 * H), declare("c", T0 + 3 * H), declare("d", T0 + 3 * H));
+    expect(stepAhead(s)).toMatchObject({ kind: "level", realm: "foundation_establishment", level: "mid", completionsLeft: 1, missing: [], closes: [] });
+    s = apply(s, ...pass("a", T0 + DAY), ...pass("b", T0 + 2 * DAY));
+    expect(stepAhead(s)).toMatchObject({ kind: "level", level: "great_circle", completionsLeft: 1 });
+    s = apply(s, ...pass("c", T0 + 3 * DAY));
+    expect(stepAhead(s)).toEqual({ kind: "breakthrough", realm: "core_formation", level: "early", completionsLeft: 0, missing: [{ kind: "choice" }], closes: [{ tribulationId: "d", title: "d", status: "open" }] });
+    // In Core Formation with nothing declared, no completion is coming.
+    const core = apply(s, formCore(T0 + 4 * DAY));
+    expect([where(core), stepAhead(core)]).toEqual([["core_formation", "early"], null]);
+  });
+
+  it("Core Formation counts from the minimum set of 5", () => {
+    let s = withQi(replay([created, interview, ...overrides(8)]), 100_000);
+    expect(where(s)).toEqual(["core_formation", "early"]);
+    s = apply(s, declare("a", T0 + H, 300), declare("b", T0 + H, 300), declare("c", T0 + H, 300));
+    // 30% of 5 is 1.5: two completions, and the set needs two more.
+    expect(stepAhead(s)).toMatchObject({ kind: "level", level: "mid", completionsLeft: 2, missing: [{ kind: "core_min_set", declared: 3, min: 5 }] });
+    s = apply(s, declare("d", T0 + H, 300), declare("e", T0 + H, 300), ...pass("a", T0 + DAY));
+    expect(stepAhead(s)).toMatchObject({ kind: "level", level: "mid", completionsLeft: 1, missing: [] });
+  });
+
+  it("a set realm: the last of the set breaks through, after the lock; Spirit Realm also waits for the own discipline", () => {
+    let s = withQi(replay([created, interview, decide("main", "Mathematics", T0), ...overrides(12)]), 100_000);
+    expect(where(s)).toEqual(["spirit_realm", null]);
+    expect(stepAhead(s)).toBeNull();
+    s = apply(s, declare("a", T0 + H, 200), declare("b", T0 + H, 200));
+    expect(stepAhead(s)).toMatchObject({ kind: "breakthrough", realm: "void_god", level: null, completionsLeft: 2, missing: [{ kind: "lock" }, { kind: "discipline" }] });
+    s = apply(s, ev("TribulationSetLocked", T0 + DAY, {}), ...pass("a", T0 + 2 * DAY), ev("OwnDisciplineNamed", T0 + 2 * DAY, { name: "Biomath", description: "Models" }));
+    expect(stepAhead(s)).toEqual({ kind: "breakthrough", realm: "void_god", level: null, completionsLeft: 1, missing: [], closes: [] });
+    s = apply(s, ...pass("b", T0 + 3 * DAY));
+    expect([where(s), stepAhead(s)]).toEqual([["void_god", null], null]);
   });
 });

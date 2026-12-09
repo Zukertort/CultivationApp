@@ -25,7 +25,8 @@ describe("Cultivator Guidance (ruling 229)", () => {
     const base = [created, ...toFoundation, demon(T0 + 10)];
     expect(kinds(at(base, T0 + H))).toEqual(["no_tribulations", "no_tasks"]);
     const declared = [...base, ev("TribulationDeclared", T0 + 20, { tribulationId: "t1", title: "Pass the exam", criteria: "80 or more", deadline: T0 + 5 * 24 * H })];
-    expect(kinds(at(declared, T0 + H))).toEqual(["no_tasks"]);
+    // Its completion would raise Foundation to mid (ruling 240).
+    expect(kinds(at(declared, T0 + H))).toEqual(["step_ahead", "no_tasks"]);
     const near = guidanceSituations(at(declared, T0 + 3 * 24 * H), RULES_V1);
     expect(near[0]).toMatchObject({ kind: "tribulation_near", title: "Pass the exam" });
   });

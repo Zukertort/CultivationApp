@@ -403,6 +403,77 @@ export function nextStep(s: CultivatorState, rules: RulesConfig = RULES_V1): Nex
   }
 }
 
+/** What the next level-up or breakthrough still waits for besides completions (ruling 240). */
+export type StepAheadMissing =
+  | { kind: "core_min_set"; declared: number; min: number }
+  | { kind: "lock" }
+  | { kind: "choice" }
+  | { kind: "discipline" };
+
+export interface StepAhead {
+  kind: "level" | "breakthrough";
+  /** Where it leads: the realm and level it reaches. */
+  realm: Realm;
+  level: Level | null;
+  /** Completions still needed: 1 means the next completion does it; 0, only `missing` is left. */
+  completionsLeft: number;
+  missing: StepAheadMissing[];
+  /** Open and failed tribulations a breakthrough closes at no cost (ruling 109); none for a level-up. */
+  closes: { tribulationId: string; title: string; status: "open" | "failed" }[];
+}
+
+/**
+ * The next level-up or breakthrough a completion moves toward (ruling 240):
+ * Foundation's next of three, Core Formation's next share (counted from the
+ * minimum set of 5), a set realm's last tribulation. Null in Qi Condensation
+ * (its levels come from the areas), in Immortal, while the step is already
+ * ready, and when nothing declared is left to complete.
+ */
+export function stepAhead(s: CultivatorState, rules: RulesConfig = RULES_V1): StepAhead | null {
+  const next = nextStep(s, rules);
+  const realm = s.main.realm;
+  if (!next || next.ready || realm === "qi_condensation") return null;
+  const p = s.progress;
+  const i = p.level === null ? -1 : LEVELS.indexOf(p.level);
+  const missing: StepAheadMissing[] = [];
+  let left: number;
+  switch (realm) {
+    case "foundation_establishment":
+      left = Math.max(0, Math.min(i + 1, 3) - foundationPasses(s).length);
+      if (i === 3 && !p.coreChosen) missing.push({ kind: "choice" });
+      break;
+    case "core_formation": {
+      const set = coreEntries(s);
+      const min = rules.realms.coreMinSet;
+      const share = i < 3 ? rules.realms.coreShares[i]! : 1;
+      left = Math.max(0, Math.ceil(share * Math.max(set.length, min) - 1e-9) - completed(set).length);
+      if (set.length < min) missing.push({ kind: "core_min_set", declared: set.length, min });
+      break;
+    }
+    default: {
+      if (!isSetRealm(realm)) return null;
+      const set = setEntries(s, realm);
+      if (set.length === 0) return null;
+      left = set.length - completed(set).length;
+      if (p.lockedAt === null) missing.push({ kind: "lock" });
+      if (realm === "spirit_realm" && !ownDisciplineDecided(s)) missing.push({ kind: "discipline" });
+    }
+  }
+  // Nothing declared left to complete: no completion is coming.
+  if (left > 0 && !entries(s, realm).some((e) => live(e) && !(e[1].status === "passed" && e[1].completedAt !== null) && e[1].status !== "closed")) return null;
+  const breakthrough = next.kind === "breakthrough";
+  const to = breakthrough ? NEXT_REALM[realm]! : realm;
+  return {
+    kind: next.kind,
+    realm: to,
+    level: breakthrough ? (isSetRealm(to) || to === "immortal" ? null : "early") : LEVELS[i + 1]!,
+    completionsLeft: left,
+    missing,
+    // Only Foundation breaks through with tribulations left open: elsewhere the whole set (or 100% of it) must be completed first.
+    closes: breakthrough && realm === "foundation_establishment" ? leftovers(s, realm).map(([tribulationId, t]) => ({ tribulationId, title: t.title, status: t.status as "open" | "failed" })) : [],
+  };
+}
+
 /**
  * The Qi a tribulation failure takes (rulings 80, 92, 170): 25% of the
  * realm's cost (K times the realm factor), and down to 75% of it when the

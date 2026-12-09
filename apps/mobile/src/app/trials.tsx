@@ -12,10 +12,12 @@ import {
   previousRealm,
   realmFactor,
   realmStatus,
+  stepAhead,
   tribulationAddPrice,
   tribulationDeletePrice,
   tribulationEditPrice,
   tribulationStatus,
+  type StepAheadMissing,
   type Tribulation,
 } from "@cultivation/rules";
 import { DisciplinesCard, disciplineMissing } from "../features/disciplines";
@@ -86,6 +88,7 @@ export default function Trials() {
     <Screen>
       <CompletionCard />
       {discFirst ? <DisciplinesCard /> : null}
+      <HeadsUp />
       {entered === realm && intro ? (
         <Card title={`Breakthrough: ${words(realm)}`}>
           <T>{intro.next}</T>
@@ -156,6 +159,54 @@ export default function Trials() {
       ) : null}
       <T muted>{when(now)}</T>
     </Screen>
+  );
+}
+
+/** What a step ahead still waits for besides completions (ruling 240). */
+function missingText(m: StepAheadMissing): string {
+  switch (m.kind) {
+    case "core_min_set":
+      return `Core Formation counts from a set of ${m.min}: declare ${m.min - m.declared} more (now ${m.declared}).`;
+    case "lock":
+      return "Lock the set: claims wait for it.";
+    case "choice":
+      return "Form your core: pick the core discipline and your class (Realm).";
+    case "discipline":
+      return "Name and describe your own discipline (Disciplines, above).";
+  }
+}
+
+/**
+ * Ruling 240: before the next completion levels up or breaks through, say so, naming where it leads, what is still
+ * missing, and the open and failed tribulations the breakthrough closes at no cost (ruling 109).
+ */
+function HeadsUp() {
+  const { state } = useStore();
+  const a = stepAhead(state);
+  if (!a || a.completionsLeft > 1) return null;
+  const where = `${words(a.realm)}${a.level ? `, ${a.level.replace(/_/g, " ")}` : ""}`;
+  const verb = a.kind === "breakthrough" ? `breaks you through to ${where}` : `raises you to ${where}`;
+  const lead =
+    a.completionsLeft === 1
+      ? a.missing.length === 0
+        ? `Your next completed tribulation ${verb}.`
+        : `Your next completed tribulation ${verb}, once the rest below is done.`
+      : `The tribulations it needs are completed: once the rest below is done, it ${verb}.`;
+  return (
+    <Card title={a.kind === "breakthrough" ? "Breakthrough ahead" : "Level-up ahead"}>
+      <T style={{ color: C.gold }}>{lead}</T>
+      {a.missing.map((m) => (
+        <T key={m.kind}>{`Still missing: ${missingText(m)}`}</T>
+      ))}
+      {a.closes.length > 0 ? (
+        <>
+          <T muted>The breakthrough closes these at no cost; they stay in the record:</T>
+          {a.closes.map((c) => (
+            <T key={c.tribulationId}>{`• ${c.title} (${c.status})`}</T>
+          ))}
+        </>
+      ) : null}
+    </Card>
   );
 }
 
