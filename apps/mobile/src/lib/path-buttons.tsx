@@ -33,6 +33,9 @@ interface PathButtonsValue {
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
   gutter: PathGutter;
+  /** How many sheets are open: the column hides while one covers the screen (ruling 257). */
+  hiders: number;
+  setHiders: (f: (n: number) => number) => void;
 }
 
 const Ctx = createContext<PathButtonsValue | null>(null);
@@ -41,6 +44,7 @@ const Ctx = createContext<PathButtonsValue | null>(null);
 export function PathButtonsProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const [collapsed, setState] = useState(false);
+  const [hiders, setHiders] = useState(0);
   useEffect(() => {
     let cancelled = false;
     getMeta(db, COLLAPSED_KEY)
@@ -60,8 +64,8 @@ export function PathButtonsProvider({ children }: { children: ReactNode }) {
     [db],
   );
   const value = useMemo<PathButtonsValue>(
-    () => ({ collapsed, setCollapsed, gutter: collapsed ? { right: 0, top: TOGGLE + GAP } : { right: SIZE + EDGE, top: 0 } }),
-    [collapsed, setCollapsed],
+    () => ({ collapsed, setCollapsed, gutter: collapsed ? { right: 0, top: TOGGLE + GAP } : { right: SIZE + EDGE, top: 0 }, hiders, setHiders }),
+    [collapsed, setCollapsed, hiders],
   );
   return (
     <Ctx.Provider value={value}>
@@ -70,11 +74,21 @@ export function PathButtonsProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Hides the path buttons while the caller is mounted (a sheet over the screen). */
+export function useHidePathButtons() {
+  const setHiders = useContext(Ctx)?.setHiders;
+  useEffect(() => {
+    if (!setHiders) return;
+    setHiders((n) => n + 1);
+    return () => setHiders((n) => n - 1);
+  }, [setHiders]);
+}
+
 export function PathButtons() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const ctx = useContext(Ctx);
-  if (!ctx) return null;
+  if (!ctx || ctx.hiders > 0) return null;
   const { collapsed, setCollapsed } = ctx;
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", right: EDGE, top: insets.top + EDGE, gap: GAP, alignItems: "center" }}>
