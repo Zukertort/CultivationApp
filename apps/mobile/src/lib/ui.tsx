@@ -1,6 +1,6 @@
 /** Small shared UI kit: a dark ink-and-gold look until the real art arrives. */
 import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance, type TextInputProps } from "react-native";
+import { Animated, Image, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent, type TextInputProps } from "react-native";
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SoulColor } from "@cultivation/rules";
@@ -105,6 +105,10 @@ export interface PathGutter {
 
 export const PathGutterContext = createContext<PathGutter>({ right: 0, top: 0 });
 
+/** The "Back to top" arrow's thresholds in screen heights (ruling 255, default to review). */
+const TO_TOP_SHOW = 1;
+const TO_TOP_HIDE = 0.5;
+
 interface ScreenValue {
   /** Scroll so that this view sits near the top of the screen. */
   reveal: (view: HostInstance) => void;
@@ -114,12 +118,23 @@ const ScreenCtx = createContext<ScreenValue | null>(null);
 
 /**
  * A tab's scrolling screen. Keyboard-aware (ruling 233): the focused field scrolls above the keyboard, which
- * edge-to-edge no longer does by resizing the window.
+ * edge-to-edge no longer does by resizing the window. Every screen gets the "Back to top" arrow (ruling 255): it
+ * appears at the bottom center once scrolled past about one screen's height and hides again near the top.
  */
 export function Screen({ children }: { children: ReactNode }) {
   const scroll = useRef<KeyboardAwareScrollViewRef>(null);
   const content = useRef<HostInstance>(null);
   const gutter = useContext(PathGutterContext);
+  const { height } = useWindowDimensions();
+  const [toTop, setToTop] = useState(false);
+  // Shown past one screen's height, hidden again within half a screen of the top (no flicker in between).
+  const onScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = e.nativeEvent.contentOffset.y;
+      setToTop((shown) => (shown ? y > height * TO_TOP_HIDE : y > height * TO_TOP_SHOW));
+    },
+    [height],
+  );
   const value = useMemo<ScreenValue>(
     () => ({
       reveal: (view) => {
@@ -137,12 +152,25 @@ export function Screen({ children }: { children: ReactNode }) {
   return (
     <SafeAreaView style={s.safe} edges={["top", "left", "right"]}>
       <ScreenCtx.Provider value={value}>
-        <KeyboardAwareScrollView ref={scroll} contentContainerStyle={s.scrollOuter} keyboardShouldPersistTaps="handled" bottomOffset={24}>
+        <KeyboardAwareScrollView ref={scroll} contentContainerStyle={s.scrollOuter} keyboardShouldPersistTaps="handled" bottomOffset={24} onScroll={onScroll} scrollEventThrottle={100}>
           <View ref={content} style={[s.scroll, { paddingRight: 16 + gutter.right, paddingTop: 16 + gutter.top }]}>
             {children}
           </View>
         </KeyboardAwareScrollView>
       </ScreenCtx.Provider>
+      {toTop ? (
+        <View pointerEvents="box-none" style={s.toTopWrap}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to top"
+            hitSlop={6}
+            onPress={() => scroll.current?.scrollTo({ y: 0, animated: true })}
+            style={({ pressed }) => [s.toTop, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={s.toTopArrow}>↑</Text>
+          </Pressable>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -367,6 +395,24 @@ const s = StyleSheet.create({
   // The floating Trials, Body and Soul buttons sit at the top right since ruling 250: the end needs no extra room.
   scrollOuter: { paddingBottom: 24 },
   scroll: { padding: 16, gap: 14, maxWidth: 640, width: "100%", alignSelf: "center" },
+  // Bottom center, above the tab bar: clear of the Tasks "+" (bottom right) and the path buttons (top right).
+  toTopWrap: { position: "absolute", left: 0, right: 0, bottom: 16, alignItems: "center" },
+  toTop: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: C.card,
+    borderWidth: 2,
+    borderColor: C.gold,
+    elevation: 6,
+    shadowColor: "#000",
+    shadowOpacity: 0.4,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  toTopArrow: { color: C.gold, fontSize: 22, fontWeight: "800", lineHeight: 26 },
   bannerWrap: { position: "absolute", left: 12, right: 12, alignItems: "center" },
   banner: { maxWidth: 616, width: "100%", backgroundColor: C.card, borderColor: C.gold, borderWidth: 1, borderRadius: 12, padding: 12, gap: 2 },
   bannerCelebrate: { borderWidth: 2, shadowColor: C.gold, shadowOpacity: 0.8, shadowRadius: 12, elevation: 8 },
