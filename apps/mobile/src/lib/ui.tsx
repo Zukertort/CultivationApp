@@ -92,6 +92,18 @@ function SystemBanner({ text, style, onDone }: { text: string; style: BannerStyl
   );
 }
 
+/**
+ * The space a Screen keeps free at its top right for the Trials, Body and Soul buttons (ruling 250): `right` across
+ * the whole screen while they are expanded, `top` above the content while only their toggle shows. Provided by
+ * lib/path-buttons.tsx inside the tabs; zero elsewhere (onboarding has no buttons).
+ */
+export interface PathGutter {
+  right: number;
+  top: number;
+}
+
+export const PathGutterContext = createContext<PathGutter>({ right: 0, top: 0 });
+
 interface ScreenValue {
   /** Scroll so that this view sits near the top of the screen. */
   reveal: (view: HostInstance) => void;
@@ -106,6 +118,7 @@ const ScreenCtx = createContext<ScreenValue | null>(null);
 export function Screen({ children }: { children: ReactNode }) {
   const scroll = useRef<KeyboardAwareScrollViewRef>(null);
   const content = useRef<HostInstance>(null);
+  const gutter = useContext(PathGutterContext);
   const value = useMemo<ScreenValue>(
     () => ({
       reveal: (view) => {
@@ -124,7 +137,7 @@ export function Screen({ children }: { children: ReactNode }) {
     <SafeAreaView style={s.safe} edges={["top", "left", "right"]}>
       <ScreenCtx.Provider value={value}>
         <KeyboardAwareScrollView ref={scroll} contentContainerStyle={s.scrollOuter} keyboardShouldPersistTaps="handled" bottomOffset={24}>
-          <View ref={content} style={s.scroll}>
+          <View ref={content} style={[s.scroll, { paddingRight: 16 + gutter.right, paddingTop: 16 + gutter.top }]}>
             {children}
           </View>
         </KeyboardAwareScrollView>
@@ -308,8 +321,8 @@ export const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).pa
 
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
-  // The bottom padding lets the end of a screen scroll clear of the floating Trials, Body and Soul buttons (path-buttons.tsx).
-  scrollOuter: { paddingBottom: 196 },
+  // The floating Trials, Body and Soul buttons sit at the top right since ruling 250: the end needs no extra room.
+  scrollOuter: { paddingBottom: 24 },
   scroll: { padding: 16, gap: 14, maxWidth: 640, width: "100%", alignSelf: "center" },
   bannerWrap: { position: "absolute", left: 12, right: 12, alignItems: "center" },
   banner: { maxWidth: 616, width: "100%", backgroundColor: C.card, borderColor: C.gold, borderWidth: 1, borderRadius: 12, padding: 12, gap: 2 },

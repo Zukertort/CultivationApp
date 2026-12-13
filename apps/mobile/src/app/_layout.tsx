@@ -9,7 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { OATH_TEXT } from "@cultivation/schema";
 import { GearWatcher } from "../lib/gear";
 import { BreakthroughWatcher } from "../lib/breakthrough";
-import { PathButtons } from "../lib/path-buttons";
+import { PathButtons, PathButtonsProvider } from "../lib/path-buttons";
 import { SoundProvider } from "../lib/sound";
 import { LogSounds } from "../features/sound";
 import { BreakthroughCinematic } from "../features/avatar";
@@ -156,6 +156,7 @@ function Gate({ overlay }: { overlay?: ReactNode }) {
   }
   return (
     <NotificationsProvider>
+      <PathButtonsProvider>
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -182,6 +183,7 @@ function Gate({ overlay }: { overlay?: ReactNode }) {
       <LogSounds />
       <GearWatcher />
       {overlay}
+      </PathButtonsProvider>
     </NotificationsProvider>
   );
 }
