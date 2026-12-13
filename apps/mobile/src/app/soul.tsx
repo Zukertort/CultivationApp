@@ -4,7 +4,7 @@ import * as Crypto from "expo-crypto";
 import { DAY, RULES_V1, demonCounts, demonDeletionPreview, localDay, newDemonPrompt, soulRollsLeft, type CultivatorState, type HeartDemon } from "@cultivation/rules";
 import { useAdvice } from "../lib/advisor";
 import { useStore } from "../lib/store";
-import { Button, C, Card, Chip, Field, Meter, Note, Row, SOUL_HEX, Screen, Spot, T, Toggle, cap, relative, useSpotlight } from "../lib/ui";
+import { Button, C, Card, Chip, Field, Meter, Note, Row, SOUL_HEX, Screen, Spot, T, Toggle, cap, relative, useSpotlight, when } from "../lib/ui";
 
 const W = RULES_V1.soul.weakening;
 
@@ -35,19 +35,20 @@ export default function Soul() {
 
       <Note text={note?.text ?? null} error={note?.error} />
 
-      {demons.length > 0 ? <Session onResult={(ok, text) => setNote({ text, error: !ok })} /> : null}
-
-      <NewDemonPrompt />
-
-      <Activities />
-
+      {/* The demons' status right under the color (ruling 254): it matters most. */}
+      {demons.length > 0 ? <T muted>{`The lines on each bar: ${W.violet}% Violet, ${W.black}% Black, ${W.broken}% Broken. Above ${W.violet}% a demon weakens the soul.`}</T> : null}
       {demons.map(([id, d]) => (
         <Spot key={id} id={id}>
           <DemonCard id={id} demon={d} onTask={(taskId, label) => void logTask(taskId, label)} />
         </Spot>
       ))}
 
+      <NewDemonPrompt />
       <NewDemon nextAllowed={soul.lastDemonCreatedAt === null ? null : soul.lastDemonCreatedAt + RULES_V1.soul.newDemonCooldownDays * DAY} now={now} />
+
+      {demons.length > 0 ? <Session onResult={(ok, text) => setNote({ text, error: !ok })} /> : null}
+
+      <Activities />
     </Screen>
   );
 }
@@ -222,10 +223,13 @@ function hpColor(d: HeartDemon): string {
 }
 
 function DemonCard({ id, demon: d, onTask }: { id: string; demon: HeartDemon; onTask: (taskId: string, label: string) => void }) {
+  const { now } = useStore();
   const [deleting, setDeleting] = useState(false);
+  const frozen = d.frozenUntil !== null && now < d.frozenUntil;
   return (
-    <Card title={d.name} right={<T>{d.defeated ? "Defeated" : `${d.hp.toFixed(1)}%`}</T>}>
+    <Card title={d.name} right={<T style={{ color: d.defeated ? C.good : hpColor(d), fontWeight: "700" }}>{d.defeated ? "✓ Defeated" : `${d.hp.toFixed(1)}%`}</T>}>
       <Meter value={d.hp / 100} color={hpColor(d)} ticks={[W.violet / 100, W.black / 100, W.broken / 100]} />
+      {frozen ? <T style={{ color: "#7dd3fc" }}>{`❄ Frozen until ${when(d.frozenUntil!)}: it doesn't grow.`}</T> : null}
       {d.defeated ? <T muted>Keeps growing if neglected; revives at 50%. {d.hp > 0 ? `Now ${d.hp.toFixed(1)}%.` : ""}</T> : null}
       <Row>
         {d.positiveTasks.map((t) => (
@@ -307,7 +311,8 @@ function NewDemon({ nextAllowed, now }: { nextAllowed: number | null; now: numbe
   const [negative, setNegative] = useState("");
   const [error, setError] = useState<string | null>(null);
   const locked = nextAllowed !== null && now < nextAllowed;
-  if (!open) return <Button label="Identify a heart demon" kind="ghost" onPress={() => setOpen(true)} />;
+  // A red warning button (ruling 254): naming a demon means taking on a fight.
+  if (!open) return <Button label="Identify a heart demon" kind="warning" onPress={() => setOpen(true)} />;
 
   // Closes on save and points at the new demon; a refusal keeps the input (ruling 228).
   const create = async () => {
