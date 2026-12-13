@@ -424,6 +424,12 @@ export interface RulesConfig {
   poses: { name: string; minMastered: number; qiBonus: number }[];
   /** A halo ticket adds `legendaryBonus` to the next level-up or breakthrough's legendary roll (ruling 83). */
   halo: { visibleDays: number; ticketDays: number; legendaryBonus: number };
+  /**
+   * Skills (rulings 219, 252): from `rulesFrom` on, a new skill needs a name no other skill has (trimmed, ignoring
+   * case) and at least `minRanks` ranks, and a mastery within `quickMasteryDays` of the skill's definition is logged
+   * in the integrity log. Events before `rulesFrom` replay as they were (duplicates and one-rank skills are kept).
+   */
+  skills: { rulesFrom: number; minRanks: number; quickMasteryDays: number };
   /** Qi for petting the Lion, once a local day, before multipliers (ruling 127). SIM. */
   lionPetQi: number;
   rest: {
@@ -490,7 +496,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.37.0",
+  version: "1.38.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -511,6 +517,8 @@ export const RULES_V1: RulesConfig = Object.freeze({
     { name: "king", minMastered: 10, qiBonus: 0.05 },
   ],
   halo: { visibleDays: 30, ticketDays: 90, legendaryBonus: 0.1 },
+  // Dec 13, 2026, 02:30 UTC: the session that added the rule (ruling 252); earlier skills are kept as they were.
+  skills: { rulesFrom: Date.UTC(2026, 11, 13, 2, 30), minRanks: 2, quickMasteryDays: 7 },
   // About a third of a daily mid study session.
   lionPetQi: 3,
   rest: {

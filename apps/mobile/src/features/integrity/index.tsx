@@ -54,6 +54,8 @@ export function describeFlag(state: CultivatorState, f: IntegrityFlag): string {
       return `Own discipline "${f.id}" redefined: ${f.detail ?? "?"}`;
     case "description_corrected":
       return `The description of ${f.detail === "quest" ? "quest" : "task"} "${n}" corrected (the one-time fix; the old text stays in the log)`;
+    case "quick_mastery":
+      return `Skill "${state.skills[f.id]?.name ?? f.id}" mastered within 7 days of defining it`;
     case "date_churn":
       return `The date of ${f.detail === "quest" ? "quest" : "task"} "${n}" moved 3 or more times in 30 days`;
   }

@@ -106,6 +106,15 @@ export interface RestPeriod {
   end: number;
 }
 
+/** A Body skill (rulings 219, 252): its ranks, lowest first, the last being mastery. */
+export interface Skill {
+  name: string;
+  ranks: string[];
+  rank: number | null;
+  evidence: Evidence | null;
+  definedAt: number;
+}
+
 export interface CultivatorState {
   rulesVersion: string;
   created: boolean;
@@ -134,7 +143,7 @@ export interface CultivatorState {
   };
   tierHistory: TierChange[];
   activities: Record<string, { name: string; kind: BodyActivityKind }>;
-  skills: Record<string, { name: string; ranks: string[]; rank: number | null; evidence: Evidence | null }>;
+  skills: Record<string, Skill>;
   /** Timestamps of each skill mastery, in order. */
   masteries: number[];
   /** Halo tickets: from masteries, and from halo pet wearables (a legendary one carries its own `bonus`; ruling 177). */
@@ -522,9 +531,23 @@ function crossCredit(s: CultivatorState, taskId: string, at: number, decay: numb
   }
 }
 
-const onSkillDefined: Handler<"SkillDefined"> = (s, e) => {
+/** A skill's name as compared for uniqueness (ruling 252): trimmed, ignoring case. */
+const skillKey = (name: string) => name.trim().toLowerCase();
+
+/** The skill already named `name` (trimmed, ignoring case), if any (ruling 252): the form warns before saving. */
+export function skillNamed(state: CultivatorState, name: string): Skill | null {
+  const key = skillKey(name);
+  return Object.values(state.skills).find((sk) => skillKey(sk.name) === key) ?? null;
+}
+
+const onSkillDefined: Handler<"SkillDefined"> = (s, e, rules) => {
   if (s.skills[e.skillId]) violate("duplicate_skill", `skill ${e.skillId} already defined`);
-  s.skills[e.skillId] = { name: e.name, ranks: [...e.ranks], rank: null, evidence: null };
+  // From the rule's date on (ruling 252): earlier duplicates and one-rank skills replay as they were.
+  if (e.at >= rules.skills.rulesFrom) {
+    if (skillNamed(s, e.name)) violate("skill_name_in_use", `you already have a skill named '${e.name.trim()}'`);
+    if (e.ranks.length < rules.skills.minRanks) violate("too_few_ranks", `a skill needs at least ${rules.skills.minRanks} ranks`);
+  }
+  s.skills[e.skillId] = { name: e.name, ranks: [...e.ranks], rank: null, evidence: null, definedAt: e.at };
 };
 
 const onRankAchieved: Handler<"SkillRankAchieved"> = (s, e, rules) => {
@@ -542,6 +565,10 @@ const onRankAchieved: Handler<"SkillRankAchieved"> = (s, e, rules) => {
   skill.rank = e.rankIndex;
   skill.evidence = e.evidence ?? null;
   if (e.rankIndex === skill.ranks.length - 1) {
+    // A quick mastery is logged, never penalized (ruling 252).
+    if (e.at >= rules.skills.rulesFrom && e.at - skill.definedAt < rules.skills.quickMasteryDays * DAY) {
+      s.main.flags.push({ at: e.at, code: "quick_mastery", id: e.skillId });
+    }
     s.masteries.push(e.at);
     s.haloTickets.push({ grantedAt: e.at, expiresAt: e.at + rules.halo.ticketDays * DAY });
   }

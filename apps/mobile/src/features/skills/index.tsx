@@ -14,7 +14,7 @@ import { useState } from "react";
 import { Image, View } from "react-native";
 import * as Crypto from "expo-crypto";
 import type { ClaimEvidence, Evidence } from "@cultivation/schema";
-import { haloVisibleUntil, poseStatus, readyHaloTickets, RULES_V1 } from "@cultivation/rules";
+import { haloVisibleUntil, poseStatus, readyHaloTickets, RULES_V1, skillNamed } from "@cultivation/rules";
 import { EvidencePicker } from "../../lib/evidence";
 import { Icon } from "../../lib/icons";
 import { useStore } from "../../lib/store";
@@ -204,7 +204,7 @@ function SkillRow({ id }: { id: string }) {
 
 /** Define a skill: its name and its ranks in order; the last is mastery. Closes on save (ruling 228). */
 export function NewSkillCard() {
-  const { log } = useStore();
+  const { log, state } = useStore();
   const spotlight = useSpotlight();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -217,9 +217,13 @@ export function NewSkillCard() {
     .map((r) => r.trim())
     .filter(Boolean);
   const tooLong = ranks.find((r) => r.length > 40);
+  // Unique names and at least two ranks (ruling 252), said before saving.
+  const taken = name.trim() && skillNamed(state, name) ? name.trim() : null;
+  const minRanks = RULES_V1.skills.minRanks;
 
   const define = async () => {
-    if (ranks.length === 0) return setError("List at least one rank.");
+    if (taken) return;
+    if (ranks.length < minRanks) return setError(`List at least ${minRanks} ranks, lowest first: mastery means progressing past a first rank.`);
     if (ranks.length > 20) return setError("At most 20 ranks.");
     if (tooLong) return setError(`"${tooLong.slice(0, 20)}…" is longer than 40 characters.`);
     const skillId = Crypto.randomUUID();
@@ -236,12 +240,13 @@ export function NewSkillCard() {
     <Card title="New skill">
       <T muted>You decide what mastery means: e.g. a blue belt in BJJ, or a clean deadlift past bodyweight.</T>
       <Field label="Skill" value={name} onChangeText={setName} maxLength={80} placeholder="BJJ" />
+      {taken ? <T style={{ color: C.danger }}>{`You already have a skill named '${taken}'. If this is a new skill, give it a different name (e.g. '${taken} 2').`}</T> : null}
       <Field label="Ranks, lowest first, one per line" value={ranksText} onChangeText={setRanksText} multiline placeholder={"White belt\nBlue belt"} />
       {ranks.length > 0 ? <T>{`${ranks.length} rank${ranks.length === 1 ? "" : "s"} · Mastery: ${ranks[ranks.length - 1]}`}</T> : null}
-      <T muted>The last rank is your mastery. Ranks can&apos;t be changed after saving.</T>
+      <T muted>{`At least ${minRanks} ranks; the last is your mastery. Ranks can't be changed after saving.`}</T>
       <Note text={error} error />
       <Row>
-        <Button label="Define the skill" onPress={() => void define()} disabled={!name.trim() || ranks.length === 0} />
+        <Button label="Define the skill" onPress={() => void define()} disabled={!name.trim() || !!taken || ranks.length < minRanks} />
         <Button label="Close" kind="ghost" onPress={() => setOpen(false)} />
       </Row>
     </Card>

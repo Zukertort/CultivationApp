@@ -297,3 +297,29 @@ describe("demon deletions and renames in the integrity log (ruling 130)", () => 
     ]);
   });
 });
+
+describe("unique skills (ruling 252)", () => {
+  const AFTER = RULES_V1.skills.rulesFrom + DAY;
+  const skill = (id: string, name: string, ranks: string[], at = AFTER) => ev("SkillDefined", at, { skillId: id, name, ranks });
+  const born = ev("CultivatorCreated", AFTER - 2 * DAY, { name: "Ricardo", tzOffsetMinutes: -180, oath: OATH_TEXT });
+
+  it("rejects a second skill of the same name (trimmed, ignoring case) and a one-rank skill", () => {
+    const s = replay([born, skill("a", "BJJ", ["white", "blue"])]);
+    expect(code(() => applyEvent(s, skill("b", "  bjj ", ["white", "blue"], AFTER + 1)))).toBe("skill_name_in_use");
+    expect(code(() => applyEvent(s, skill("c", "Deadlift", ["bodyweight"], AFTER + 1)))).toBe("too_few_ranks");
+    expect(applyEvent(s, skill("d", "BJJ 2", ["white", "blue"], AFTER + 1)).skills.d!.name).toBe("BJJ 2");
+  });
+
+  it("keeps duplicates and one-rank skills already in an older log", () => {
+    const s = replay([created, skill("a", "BJJ", ["white"], T0), skill("b", "BJJ", ["white"], T0 + 1)]);
+    expect(Object.keys(s.skills)).toEqual(["a", "b"]);
+  });
+
+  it("logs a mastery within 7 days of the definition, never penalized", () => {
+    let s = replay([born, skill("a", "BJJ", ["white", "blue"]), skill("b", "Swim", ["25 m", "1 km"])]);
+    s = applyEvent(s, ev("SkillRankAchieved", AFTER + 6 * DAY, { skillId: "a", rankIndex: 1 }));
+    s = applyEvent(s, ev("SkillRankAchieved", AFTER + 8 * DAY, { skillId: "b", rankIndex: 1 }));
+    expect(s.main.flags.filter((f) => f.code === "quick_mastery").map((f) => f.id)).toEqual(["a"]);
+    expect(s.masteries).toHaveLength(2);
+  });
+});
