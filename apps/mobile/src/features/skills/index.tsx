@@ -10,12 +10,13 @@
  * requirement) shown on Body and in Home's character card (ruling 230), and
  * the halo with its tickets.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, View } from "react-native";
 import * as Crypto from "expo-crypto";
 import type { ClaimEvidence, Evidence } from "@cultivation/schema";
 import { haloVisibleUntil, poseStatus, rankUpPaysAt, readyHaloTickets, RULES_V1, skillNamed } from "@cultivation/rules";
 import { now as clockNow } from "../../lib/clock";
+import { useDeviceSetting } from "../../lib/device-setting";
 import { EvidencePicker } from "../../lib/evidence";
 import { Icon } from "../../lib/icons";
 import { useStore } from "../../lib/store";
@@ -104,7 +105,7 @@ export function SkillsCard() {
   const skills = Object.entries(state.skills);
   return (
     <Card title="Skills">
-      <T muted>Your disciplines and their ranks. The last rank is your mastery: it unlocks poses and grants a halo. Ranks are never lost.</T>
+      <T muted>Your Body discipline&apos;s skills and their ranks. The last rank is your mastery: it unlocks poses and grants a halo. Ranks are never lost.</T>
       {skills.length === 0 ? <T muted>No skills yet. Define one below.</T> : null}
       {skills.map(([id, sk]) => (
         <Spot key={id} id={id}>
@@ -171,6 +172,7 @@ function SkillRow({ id }: { id: string }) {
           </View>
         ) : null}
       </Row>
+      {sk.discipline !== null && sk.discipline !== state.progress.areas.body ? <T muted>{`from ${sk.discipline}`}</T> : null}
       <T muted>{`Rank: ${current === null ? "none yet" : `${sk.ranks[current]} (${current + 1} of ${sk.ranks.length})`} · Mastery: ${sk.ranks[top]}`}</T>
       {!mastered ? <RankUpPay paysAt={rankUpPaysAt(sk, RULES_V1)} /> : null}
       {sk.evidence ? <EvidenceView evidence={sk.evidence} /> : null}
@@ -228,10 +230,23 @@ function RankUpPay({ paysAt }: { paysAt: number }) {
 }
 
 /** Define a skill: its name and its ranks in order; the last is mastery. Closes on save (ruling 228). */
+/** What a skill is (ruling 259), shown above the form's fields the first time, then behind a "?". */
+const skillGuidance = (discipline: string) =>
+  `A skill is part of your Body discipline (${discipline}): something you train and can demonstrate with your body, like a technique, a lift or a form. Ranks are its milestones, in order, from your first to mastery (the last rank): a belt, a weight, a distance, a form performed cleanly. 2 to 10 ranks. Keep one skill per technique: a new milestone is a rank, not a new skill. If you master a skill and keep progressing, continue it as a new skill ('Deadlift 2'). Other activities belong elsewhere: artistic practice in Soul, study and work in Main.`;
+
 export function NewSkillCard() {
   const { log, state } = useStore();
   const spotlight = useSpotlight();
   const [open, setOpen] = useState(false);
+  const [seen, setSeen] = useDeviceSetting<boolean>("skill_guidance_seen", false);
+  const [help, setHelp] = useState(false);
+  // Once the form has shown the guidance in full, later opens keep it behind the "?".
+  useEffect(() => {
+    if (open && !seen) return () => setSeen(true);
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const discipline = state.progress.areas.body;
   const [name, setName] = useState("");
   const [ranksText, setRanksText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -252,7 +267,7 @@ export function NewSkillCard() {
     if (ranks.length > RULES_V1.skills.maxRanks) return setError(`At most ${RULES_V1.skills.maxRanks} ranks.`);
     if (tooLong) return setError(`"${tooLong.slice(0, 20)}…" is longer than 40 characters.`);
     const skillId = Crypto.randomUUID();
-    const r = await log({ type: "SkillDefined", skillId, name: name.trim(), ranks });
+    const r = await log({ type: "SkillDefined", skillId, name: name.trim(), ranks, ...(discipline ? { discipline } : {}) });
     if (!r.ok) return setError(r.message);
     setOpen(false);
     setName("");
@@ -262,8 +277,9 @@ export function NewSkillCard() {
   };
 
   return (
-    <Card title="New skill">
-      <T muted>You decide what mastery means: e.g. a blue belt in BJJ, or a clean deadlift past bodyweight.</T>
+    <Card title="New skill" right={seen ? <Button label={help ? "Hide ?" : "?"} kind="ghost" onPress={() => setHelp(!help)} /> : undefined}>
+      <T style={{ fontWeight: "700" }}>{`Body discipline: ${discipline ?? "not decided yet"}`}</T>
+      {!seen || help ? <T muted>{skillGuidance(discipline ?? "your Body area")}</T> : null}
       <Field label="Skill" value={name} onChangeText={setName} maxLength={80} placeholder="BJJ" />
       {taken ? <T style={{ color: C.danger }}>{`You already have a skill named '${taken}'. If this is a new skill, give it a different name (e.g. '${taken} 2').`}</T> : null}
       <Field label="Ranks, lowest first, one per line" value={ranksText} onChangeText={setRanksText} multiline placeholder={"White belt\nBlue belt"} />

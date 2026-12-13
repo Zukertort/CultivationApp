@@ -358,3 +358,25 @@ describe("rank-up rewards (ruling 253)", () => {
     expect(applyEvent(old, ev("SkillRankAchieved", T0 + DAY, { skillId: "a", rankIndex: 0 })).gold).toBe(old.gold);
   });
 });
+
+describe("skills belong to the Body discipline (ruling 259)", () => {
+  const AFTER = RULES_V1.skills.rulesFrom + DAY;
+  const born = ev("CultivatorCreated", AFTER - 2 * DAY, { name: "Ricardo", tzOffsetMinutes: -180, oath: OATH_TEXT });
+  const body = (choice: string, at: number) => ev("AreaDecided", at, { path: "body", choice });
+  const skill = (id: string, name: string, at: number, discipline?: string) =>
+    ev("SkillDefined", at, { skillId: id, name, ranks: ["a", "b"], ...(discipline ? { discipline } : {}) });
+
+  it("records the discipline, refuses another one, and keeps old skills after a change", () => {
+    const interview = ev("InterviewAnswered", AFTER - DAY - 1, { interests: { main: "Mathematics", body: "BJJ", soul: "Calm" } });
+    let s = replay([born, interview, body("Martial arts", AFTER - DAY)]);
+    s = applyEvent(s, skill("bjj", "BJJ", AFTER, "Martial arts"));
+    expect(s.skills.bjj!.discipline).toBe("Martial arts");
+    expect(code(() => applyEvent(s, skill("x", "Squat", AFTER + 1, "Strength")))).toBe("not_current_discipline");
+    s = applyEvent(s, body("Strength", AFTER + 2));
+    s = applyEvent(s, skill("sq", "Squat", AFTER + 3, "Strength"));
+    expect(s.skills.bjj!.discipline).toBe("Martial arts");
+    expect(s.skills.sq!.discipline).toBe("Strength");
+    // Older events, without a discipline, replay as before.
+    expect(applyEvent(s, skill("old", "Old", AFTER + 4)).skills.old!.discipline).toBeNull();
+  });
+});

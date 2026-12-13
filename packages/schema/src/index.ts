@@ -72,6 +72,8 @@ export const SkillDefined = z.object({
   name: z.string().min(1).max(80),
   /** Ordered ranks; the last one is what the cultivator defines as mastery. */
   ranks: z.array(z.string().min(1).max(40)).min(1).max(20),
+  /** The Body discipline (the Body area) it was defined under (ruling 259); older events have none. */
+  discipline: z.string().min(1).max(200).optional(),
 });
 
 export const Evidence = z.object({
