@@ -7,10 +7,9 @@ import { useAdmin } from "../lib/admin";
 import { ClassPicker } from "../lib/classes";
 import { CompletionCard } from "../lib/completion";
 import { GearWarnings } from "../lib/gear";
-import { Icon } from "../lib/icons";
 import { AreaDecisions } from "../lib/onboarding";
 import { useStore } from "../lib/store";
-import { Button, C, Card, Field, Meter, Note, Row, SOUL_HEX, Screen, T, cap, when, words } from "../lib/ui";
+import { Amount, Button, C, Card, Field, Meter, Note, Row, SOUL_HEX, Screen, T, cap, when, words } from "../lib/ui";
 
 const MISSING: Record<string, string> = {
   areas: "Decide your three areas.",
@@ -43,14 +42,12 @@ export default function RealmScreen() {
           {status.level ? ` · ${words(status.level)}` : ""}
         </T>
         <Row gap={16}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <Icon name="qi" size={18} />
-            <T>Qi {state.qi.toFixed(1)}</T>
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <Icon name="gold" size={18} />
-            <T>Gold {state.gold.toFixed(1)}</T>
-          </View>
+          <T>
+            <Amount kind="qi" value={state.qi} size={18} />
+          </T>
+          <T>
+            <Amount kind="gold" value={state.gold} size={18} />
+          </T>
           <T muted>{state.class.id ? `Class: ${cap(state.class.id)}` : "No class yet"}</T>
         </Row>
         <GearWarnings />
