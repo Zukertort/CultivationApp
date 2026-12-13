@@ -1,14 +1,17 @@
 /**
- * The Tasks tab: recurring and one-time tasks, quests, tasks done this week
- * (calibrate or do again), coming tax and repetition, the creation forms
- * (rulings 220-228) and archived tasks.
+ * The Tasks tab: the filter chips (ruling 256), open tasks and quests most
+ * urgent first, coming tax and repetition, the creation forms (rulings
+ * 220-228), archived tasks, and tasks done this week (calibrate or do again)
+ * collapsed at the bottom.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Crypto from "expo-crypto";
-import { cultivationStreak, deviationStatus, mainQuestStatus, mainTaskStatus, staleTasks, taxForecast } from "@cultivation/rules";
+import { cultivationStreak, deviationStatus, mainTaskStatus, staleTasks, taxForecast } from "@cultivation/rules";
+import { useDeviceSetting } from "../../lib/device-setting";
 import { endOfLocalDay } from "../../lib/fields";
 import { useStore } from "../../lib/store";
-import { Amount, Button, Card, Row, Screen, T, relative, useSpotlight, when, words } from "../../lib/ui";
+import { Amount, Button, Card, Chip, Row, Screen, T, relative, useSpotlight, useSpotlightTarget, when, words } from "../../lib/ui";
+import { FILTERS, filterShowing, visibleItems, type TaskFilter } from "./filter";
 import { TaskForm, draftFields, type TaskDraft } from "./form";
 import { QuestForm } from "./quest-form";
 import { DoneRecently, QuestCard, TaskRow, useAct } from "./rows";
@@ -19,16 +22,31 @@ export function TasksScreen() {
   const m = state.main;
   const [taskForm, setTaskForm] = useState<{ key: number; initial: Partial<TaskDraft> } | null>(null);
   const [questForm, setQuestForm] = useState(false);
+  // The filter and the expanded quests are device settings (ruling 256).
+  const [filter, setFilter] = useDeviceSetting<TaskFilter>("tasks_filter", "today", (raw) => {
+    const v = JSON.parse(raw) as TaskFilter;
+    return FILTERS.some((f) => f.value === v) ? v : null;
+  });
+  const [expanded, setExpanded] = useDeviceSetting<string[]>("tasks_quests_expanded", []);
+  const toggleQuest = (id: string) => setExpanded(expanded.includes(id) ? expanded.filter((x) => x !== id) : [...expanded.filter((x) => m.quests[x]), id]);
+
+  // A new (or spotlighted) item the filter hides switches to a filter that shows it, and opens its quest (ruling 256).
+  const target = useSpotlightTarget();
+  useEffect(() => {
+    if (!target) return;
+    const t = m.tasks[target.id];
+    if (!t && !m.quests[target.id]) return;
+    const f = filterShowing(filter, state, target.id, now);
+    if (f !== filter) setFilter(f);
+    if (t?.questId && !expanded.includes(t.questId)) setExpanded([...expanded, t.questId]);
+    // Only when the spotlight moves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.seq]);
 
   const status = (id: string) => mainTaskStatus(state, id);
-  const tasks = Object.entries(m.tasks).filter(([id, t]) => t.questId === null && (status(id) === "open" || status(id) === "expired"));
-  const recurring = tasks.filter(([, t]) => t.recurring);
-  const once = tasks.filter(([, t]) => !t.recurring).sort(([, a], [, b]) => (a.due?.deadline ?? 0) - (b.due?.deadline ?? 0));
+  const { tasks, quests } = visibleItems(filter, state, now);
   const archived = Object.entries(m.tasks).filter(([id, t]) => t.recurring && status(id) === "archived");
-  const quests = Object.entries(m.quests).filter(([id]) => {
-    const st = mainQuestStatus(state, id);
-    return st === "open" || st === "expired";
-  });
+  const label = FILTERS.find((f) => f.value === filter)!.label;
   const deviation = deviationStatus(state);
   const streak = cultivationStreak(state);
   const stale = staleTasks(state);
@@ -56,25 +74,26 @@ export function TasksScreen() {
         </Card>
       ) : null}
 
-      <Card title="Recurring">
-        {recurring.length === 0 ? <T muted>No recurring tasks.</T> : null}
-        {recurring.map(([id, t]) => (
-          <TaskRow key={id} id={id} t={t} />
+      <Row>
+        {FILTERS.map((f) => (
+          <Chip key={f.value} label={f.label} on={filter === f.value} onPress={() => setFilter(f.value)} />
         ))}
-      </Card>
+      </Row>
 
-      <Card title="To do">
-        {once.length === 0 ? <T muted>No one-time tasks.</T> : null}
-        {once.map(([id, t]) => (
-          <TaskRow key={id} id={id} t={t} />
-        ))}
-      </Card>
+      {filter !== "quests" ? (
+        <Card title={filter === "today" ? "Due today" : filter === "week" ? "Due this week" : "Tasks"}>
+          {tasks.length === 0 ? <T muted>{filter === "all" ? "No open tasks." : `Nothing ${filter === "today" ? "due today" : "due this week"} outside quests.`}</T> : null}
+          {tasks.map((id) => (
+            <TaskRow key={id} id={id} t={m.tasks[id]!} />
+          ))}
+        </Card>
+      ) : null}
 
-      {quests.map(([id, q]) => (
-        <QuestCard key={id} id={id} q={q} />
+      {quests.length === 0 && filter !== "today" && filter !== "week" ? <T muted>No open quests.</T> : null}
+      {quests.map((id) => (
+        <QuestCard key={id} id={id} q={m.quests[id]!} expanded={expanded.includes(id)} onToggle={() => toggleQuest(id)} />
       ))}
-
-      <DoneRecently onAgain={(initial) => setTaskForm({ key: Date.now(), initial })} />
+      {filter !== "all" ? <T muted>{`Showing "${label}". "All" shows every open task and quest.`}</T> : null}
 
       <Card title="Coming tax">
         {tax.length === 0 ? <T muted>Nothing due: no path has been idle past its grace.</T> : null}
@@ -120,6 +139,8 @@ export function TasksScreen() {
           ))}
         </Card>
       ) : null}
+
+      <DoneRecently onAgain={(initial) => setTaskForm({ key: Date.now(), initial })} />
     </Screen>
   );
 }

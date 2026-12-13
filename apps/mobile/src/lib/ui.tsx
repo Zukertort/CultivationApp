@@ -65,6 +65,8 @@ export function SpotlightProvider({ children }: { children: ReactNode }) {
 }
 
 export const useSpotlight = () => useContext(SpotlightCtx).spotlight;
+/** The item the spotlight last named (a screen can reveal it first: the Tasks filters, ruling 256). */
+export const useSpotlightTarget = () => useContext(SpotlightCtx).target;
 
 /** The System's short confirmation, at the top of the screen for about 3 s; a tap closes it. */
 function SystemBanner({ text, style, onDone }: { text: string; style: BannerStyle; onDone: () => void }) {
