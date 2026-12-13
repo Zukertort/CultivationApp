@@ -73,6 +73,8 @@ export interface MainTask {
   crossSoulDemonId: string | null;
   /** Optional, added once if empty at creation, then locked (ruling 224). */
   description: string | null;
+  /** When a description was added later: editable until the edit window closes (ruling 246). */
+  descriptionAddedAt: number | null;
   /** "This task is stressful" (ruling 226): locked at creation, no reward change. */
   stressful: boolean;
   /** The notification time (ruling 225), or null. */
@@ -96,6 +98,8 @@ export interface MainQuest {
   /** The tribulation this quest prepares for: display only (ruling 132). */
   preparesFor: string | null;
   description: string | null;
+  /** When a description was added later: editable until the edit window closes (ruling 246). */
+  descriptionAddedAt: number | null;
   /** When the whole quest was cancelled (ruling 223). */
   cancelledAt: number | null;
   /** Paid date moves, for the churn flag (ruling 221). */
@@ -143,6 +147,7 @@ export interface IntegrityFlag {
     | "realm_override"
     | "tribulation_closed"
     | "tribulation_faked"
+    | "description_corrected"
     | "repented"
     | "repent_cycling"
     | "died"
@@ -201,6 +206,8 @@ export interface MainState {
   drops: Record<MainQuestDrop, number>;
   /** Main Qi and gold earned from tasks and quest bonuses, bonuses included, before any debt repayment. */
   earned: { qi: number; gold: number };
+  /** Locked descriptions replaced by the one-time correction (ruling 246). */
+  descriptionCorrections: number;
   /** Completions of tasks marked stressful (ruling 226): Home's tally. */
   stressfulConquered: number;
 }
@@ -233,6 +240,7 @@ export function initialMain(): MainState {
     drops: { none: 0, gain_potion: 0, legendary_potion: 0 },
     earned: { qi: 0, gold: 0 },
     stressfulConquered: 0,
+    descriptionCorrections: 0,
   };
 }
 
@@ -514,6 +522,7 @@ function addTask(s: CultivatorState, e: TaskFields, schedule: TaskSchedule | nul
     crossBody: e.alsoBody === true,
     crossSoulDemonId: e.alsoSoulDemonId ?? null,
     description: e.description ?? null,
+    descriptionAddedAt: null,
     stressful: e.stressful === true,
     time: e.time ? { ...e.time } : null,
     calibratedAfter: 0,
@@ -582,6 +591,7 @@ export function onMainQuestDefined(s: CultivatorState, e: EventOf<"MainQuestDefi
     bonusQi: 0,
     preparesFor: e.tribulationId ?? null,
     description: e.description ?? null,
+    descriptionAddedAt: null,
     cancelledAt: null,
     dateMoves: [],
   };
@@ -977,10 +987,47 @@ export function onQuestCancelled(s: CultivatorState, e: EventOf<"MainQuestCancel
 
 /** Adds the description an item was created without, once (ruling 224). */
 export function onDescriptionAdded(s: CultivatorState, e: EventOf<"MainDescriptionAdded">): void {
-  const item = e.item === "task" ? s.main.tasks[e.itemId] : s.main.quests[e.itemId];
-  if (!item) violate(`unknown_${e.item}`, `${e.item} ${e.itemId} does not exist`);
+  const item = describedItem(s, e.item, e.itemId);
   if (item.description !== null) violate("description_locked", "the description is locked once written");
   item.description = e.description;
+  item.descriptionAddedAt = e.at;
+}
+
+function describedItem(s: CultivatorState, kind: "task" | "quest", id: string): MainTask | MainQuest {
+  const item = kind === "task" ? s.main.tasks[id] : s.main.quests[id];
+  if (!item) violate(`unknown_${kind}`, `${kind} ${id} does not exist`);
+  return item;
+}
+
+/** Until when a description added later can still be edited or cleared, or null when it can't (ruling 246). */
+export function descriptionEditableUntil(item: MainTask | MainQuest, rules: RulesConfig): number | null {
+  if (item.description === null || item.descriptionAddedAt === null) return null;
+  return item.descriptionAddedAt + rules.main.description.editMinutes * 60_000;
+}
+
+/** Edits or clears a description added later, free within the edit window (ruling 246, amends 224). */
+export function onDescriptionEdited(s: CultivatorState, e: EventOf<"MainDescriptionEdited">, rules: RulesConfig): void {
+  const item = describedItem(s, e.item, e.itemId);
+  const until = descriptionEditableUntil(item, rules);
+  if (until === null || e.at > until) violate("description_locked", `a description added later can be changed within ${rules.main.description.editMinutes} minutes of adding it`);
+  item.description = e.description;
+  if (e.description === null) item.descriptionAddedAt = null;
+}
+
+/** Corrections of locked descriptions still allowed in this journey (ruling 246). */
+export function descriptionCorrectionsLeft(s: CultivatorState, rules: RulesConfig): number {
+  return Math.max(0, rules.main.description.corrections - s.main.descriptionCorrections);
+}
+
+/** The one-time correction of a locked description (ruling 246): the old text stays in the log; the integrity log records it. */
+export function onDescriptionCorrected(s: CultivatorState, e: EventOf<"MainDescriptionCorrected">, rules: RulesConfig): void {
+  const item = describedItem(s, e.item, e.itemId);
+  if (item.description === null) violate("no_description", "there is no description to correct: add one instead");
+  if (descriptionCorrectionsLeft(s, rules) === 0) violate("correction_used", "the one-time description correction was already used");
+  item.description = e.description;
+  item.descriptionAddedAt = null;
+  s.main.descriptionCorrections += 1;
+  s.main.flags.push({ at: e.at, code: "description_corrected", id: e.itemId, detail: e.item });
 }
 
 export function onItemExtended(s: CultivatorState, e: EventOf<"MainItemExtended">, rules: RulesConfig): void {

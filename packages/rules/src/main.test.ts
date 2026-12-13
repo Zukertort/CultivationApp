@@ -7,6 +7,7 @@ import {
   advanceTo as advanceToWith,
   applyEvent as applyEventWith,
   cultivationStreak,
+  descriptionCorrectionsLeft,
   deviationStatus,
   goldForPoints,
   mainQuestStatus,
@@ -1281,5 +1282,39 @@ describe("v1.x patch: timed tasks (ruling 225)", () => {
     expect(plan.some((a) => a.taskId === "w2")).toBe(false);
     s = applyEvent(s, complete("d", T0 + 7 * H));
     expect(pushAlertPlan(s, T0 + 7 * H).filter((a) => a.taskId === "d")[0]!.at).toBe(T0 + DAY + 8 * H);
+  });
+});
+
+describe("Dec 12 notes: descriptions (ruling 246)", () => {
+  const MIN = 60_000;
+  const withQuest = () => replay([created, interview(), quest("q", T0, T0 + 10 * DAY, [["a", "mid", "session"], ["b", "mid", "session"]])]);
+
+  it("edits or clears a description added later within the hour, then locks it", () => {
+    let s = withQuest();
+    s = applyEvent(s, ev("MainDescriptionAdded", T0 + H, { item: "quest", itemId: "q", description: "wrong" }));
+    s = applyEvent(s, ev("MainDescriptionEdited", T0 + H + 30 * MIN, { item: "quest", itemId: "q", description: "right" }));
+    expect(s.main.quests.q!.description).toBe("right");
+    expect(code(() => applyEvent(s, ev("MainDescriptionEdited", T0 + 2 * H + MIN, { item: "quest", itemId: "q", description: "late" })))).toBe("description_locked");
+    // Cleared within the hour, it can be added again later, as if left empty.
+    s = applyEvent(s, ev("MainDescriptionEdited", T0 + 2 * H, { item: "quest", itemId: "q", description: null }));
+    expect(s.main.quests.q!.description).toBeNull();
+    s = applyEvent(s, ev("MainDescriptionAdded", T0 + 3 * DAY, { item: "quest", itemId: "q", description: "again" }));
+    expect(s.main.quests.q!.description).toBe("again");
+  });
+
+  it("never edits a description written at creation", () => {
+    const s = replay([created, interview(), ev("MainTaskDefined", T0, { taskId: "t", name: "t", difficulty: "mid", effort: "session", description: "at creation", schedule: { kind: "once", deadline: T0 + DAY } })]);
+    expect(code(() => applyEvent(s, ev("MainDescriptionEdited", T0 + MIN, { item: "task", itemId: "t", description: "x" })))).toBe("description_locked");
+  });
+
+  it("corrects one locked description per journey, in the integrity log", () => {
+    let s = withQuest();
+    s = applyEvent(s, ev("MainDescriptionAdded", T0 + H, { item: "quest", itemId: "q", description: "a member's text" }));
+    expect(code(() => applyEvent(s, ev("MainDescriptionCorrected", T0 + DAY, { item: "task", itemId: "a", description: "x" })))).toBe("no_description");
+    s = applyEvent(s, ev("MainDescriptionCorrected", T0 + DAY, { item: "quest", itemId: "q", description: "the quest's own text" }));
+    expect(s.main.quests.q!.description).toBe("the quest's own text");
+    expect(ruleFlags(s).map((f) => [f.code, f.id, f.detail])).toEqual([["description_corrected", "q", "quest"]]);
+    expect(descriptionCorrectionsLeft(s, RULES_V1)).toBe(0);
+    expect(code(() => applyEvent(s, ev("MainDescriptionCorrected", T0 + 2 * DAY, { item: "quest", itemId: "q", description: "y" })))).toBe("correction_used");
   });
 });

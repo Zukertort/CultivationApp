@@ -421,6 +421,32 @@ export const MainDescriptionAdded = z.object({
   description,
 });
 
+/**
+ * Edits or clears a description added later (ruling 246, amends 224): free within the
+ * edit window after MainDescriptionAdded, then it locks. A cleared description can be
+ * added again later, as if it had been left empty.
+ */
+export const MainDescriptionEdited = z.object({
+  ...base,
+  type: z.literal("MainDescriptionEdited"),
+  item: z.enum(["task", "quest"]),
+  itemId: id,
+  description: description.nullable(),
+});
+
+/**
+ * Replaces a locked description, once per journey (ruling 246: the designer's one-time
+ * fix for a member's description put on its quest). The old text stays in the log; the
+ * integrity log records the correction.
+ */
+export const MainDescriptionCorrected = z.object({
+  ...base,
+  type: z.literal("MainDescriptionCorrected"),
+  item: z.enum(["task", "quest"]),
+  itemId: id,
+  description,
+});
+
 /** Adds a member to an open quest (ruling 227). */
 export const MainQuestMemberAdded = z.object({
   ...base,
@@ -855,6 +881,8 @@ export const GameEvent = z.discriminatedUnion("type", [
   MainDifficultyCalibrated,
   MainQuestCancelled,
   MainDescriptionAdded,
+  MainDescriptionEdited,
+  MainDescriptionCorrected,
   MainQuestMemberAdded,
   TribulationDeclared,
   TribulationEdited,
