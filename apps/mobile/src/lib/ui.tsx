@@ -245,7 +245,8 @@ export function Meter({ value, color = C.gold, ticks = [] }: { value: number; co
   );
 }
 
-export function Button({ label, onPress, kind = "primary", disabled }: { label: string; onPress: () => void; kind?: "primary" | "ghost" | "danger"; disabled?: boolean }) {
+/** `warning`: a solid red button for a choice that starts a fight (ruling 254: identifying a heart demon). */
+export function Button({ label, onPress, kind = "primary", disabled }: { label: string; onPress: () => void; kind?: "primary" | "ghost" | "danger" | "warning"; disabled?: boolean }) {
   // The accessible name stays the plain label ("Buy (40 gold)"); the amounts are drawn with their icons.
   return (
     <Pressable
@@ -253,9 +254,9 @@ export function Button({ label, onPress, kind = "primary", disabled }: { label: 
       accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [s.btn, kind === "ghost" && s.btnGhost, kind === "danger" && s.btnDanger, (pressed || disabled) && { opacity: 0.6 }]}
+      style={({ pressed }) => [s.btn, kind === "ghost" && s.btnGhost, kind === "danger" && s.btnDanger, kind === "warning" && s.btnWarning, (pressed || disabled) && { opacity: 0.6 }]}
     >
-      <Text style={[s.btnText, kind !== "primary" && { color: kind === "danger" ? C.danger : C.text }]}>{withAmounts(label)}</Text>
+      <Text style={[s.btnText, kind === "warning" ? { color: "#fff" } : kind !== "primary" && { color: kind === "danger" ? C.danger : C.text }]}>{withAmounts(label)}</Text>
     </Pressable>
   );
 }
@@ -382,6 +383,7 @@ const s = StyleSheet.create({
   btn: { backgroundColor: C.gold, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 14, alignItems: "center" },
   btnGhost: { backgroundColor: "transparent", borderWidth: 1, borderColor: C.border },
   btnDanger: { backgroundColor: "transparent", borderWidth: 1, borderColor: C.danger },
+  btnWarning: { backgroundColor: "#b83a3a" },
   btnText: { color: C.bg, fontWeight: "700", fontSize: 14 },
   input: { color: C.text, backgroundColor: C.bg, borderWidth: 1, borderColor: C.border, borderRadius: 10, padding: 10, fontSize: 15 },
   seg: { flexDirection: "row", borderWidth: 1, borderColor: C.border, borderRadius: 10, overflow: "hidden" },
