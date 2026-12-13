@@ -152,6 +152,7 @@ export interface IntegrityFlag {
     | "tribulation_closed"
     | "tribulation_faked"
     | "description_corrected"
+    | "quick_mastery"
     | "repented"
     | "repent_cycling"
     | "died"
