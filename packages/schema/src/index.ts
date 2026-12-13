@@ -263,7 +263,7 @@ const mainTaskFields = {
   difficulty: Difficulty,
   effort: Effort,
   description: description.optional(),
-  /** "This task is stressful" (ruling 226): no reward change, a System message on completion. Locked at creation. */
+  /** "This task is stressful" (ruling 226): no reward change, a System message on completion. Changed later by MainStressfulSet (ruling 247). */
   stressful: z.boolean().optional(),
   time: TaskTime.optional(),
   /** Cross-path tags (rulings 116-117): a paying completion also counts as a Body routine, as the class group allows. */
@@ -445,6 +445,17 @@ export const MainDescriptionCorrected = z.object({
   item: z.enum(["task", "quest"]),
   itemId: id,
   description,
+});
+
+/**
+ * Turns "This task is stressful" on or off on an open task (ruling 247, amends 220 and 226):
+ * free, from the next completion on; past completions keep the flag they had.
+ */
+export const MainStressfulSet = z.object({
+  ...base,
+  type: z.literal("MainStressfulSet"),
+  taskId: id,
+  stressful: z.boolean(),
 });
 
 /** Adds a member to an open quest (ruling 227). */
@@ -883,6 +894,7 @@ export const GameEvent = z.discriminatedUnion("type", [
   MainDescriptionAdded,
   MainDescriptionEdited,
   MainDescriptionCorrected,
+  MainStressfulSet,
   MainQuestMemberAdded,
   TribulationDeclared,
   TribulationEdited,

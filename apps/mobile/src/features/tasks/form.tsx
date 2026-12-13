@@ -117,7 +117,7 @@ export function draftSummary(d: TaskDraft, demonName: (id: string) => string, me
   ];
 }
 
-export const LOCK_NOTE = "Once created, the name, effort and stressful flag are locked. The difficulty can be calibrated after a completion; the date moved for a small fee (free in the first hour); the time changed freely.";
+export const LOCK_NOTE = "Once created, the name and effort are locked. The stressful flag can be turned on or off from the next completion; the difficulty can be calibrated after a completion; the date moved for a small fee (free in the first hour); the time changed freely.";
 
 function CrossTags({ draft, set }: { draft: TaskDraft; set: (p: Partial<TaskDraft>) => void }) {
   const { state } = useStore();
@@ -290,7 +290,7 @@ export function TaskForm({
       )}
       <TimeFields draft={draft} set={set} />
       <Toggle label="This task is stressful" on={draft.stressful} onChange={(stressful) => set({ stressful })} />
-      {draft.stressful ? <T muted>No reward change: completing it earns a word from the System, and Home counts the stressful tasks you conquer. Locked once created.</T> : null}
+      {draft.stressful ? <T muted>No reward change: completing it earns a word from the System, and Home counts the stressful tasks you conquer. It can be turned off later, from the next completion.</T> : null}
       <CrossTags draft={draft} set={set} />
       <Note text={error} error />
       <Row>

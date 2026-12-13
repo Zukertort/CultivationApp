@@ -43,6 +43,7 @@ import {
   onDescriptionAdded,
   onDescriptionEdited,
   onDescriptionCorrected,
+  onStressfulSet,
   onQuestMemberAdded,
   shiftDeadlinesAfterRest,
   type MainState,
@@ -796,6 +797,7 @@ const handlers: { [T in GameEvent["type"]]: Handler<T> } = {
   MainDescriptionAdded: (s, e) => onDescriptionAdded(s, e),
   MainDescriptionEdited: onDescriptionEdited,
   MainDescriptionCorrected: onDescriptionCorrected,
+  MainStressfulSet: onStressfulSet,
   MainQuestMemberAdded: onQuestMemberAdded,
   MainQuestDropRolled: (s, e) => {
     // Nothing pending: a duplicate roll, or one a rebalance no longer earns. Flagged, never applied.
