@@ -115,6 +115,8 @@ export interface Skill {
   definedAt: number;
   /** When a rank-up last paid gold (ruling 253), or null. */
   rankPaidAt: number | null;
+  /** The Body discipline it was defined under (ruling 259); null for skills defined before. */
+  discipline: string | null;
 }
 
 export interface CultivatorState {
@@ -550,7 +552,11 @@ const onSkillDefined: Handler<"SkillDefined"> = (s, e, rules) => {
     if (e.ranks.length < rules.skills.minRanks) violate("too_few_ranks", `a skill needs at least ${rules.skills.minRanks} ranks`);
     if (e.ranks.length > rules.skills.maxRanks) violate("too_many_ranks", `a skill has at most ${rules.skills.maxRanks} ranks`);
   }
-  s.skills[e.skillId] = { name: e.name, ranks: [...e.ranks], rank: null, evidence: null, definedAt: e.at, rankPaidAt: null };
+  // A new skill is defined under the current Body discipline (ruling 259).
+  if (e.discipline !== undefined && e.discipline !== s.progress.areas.body) {
+    violate("not_current_discipline", `a new skill is defined under your current Body discipline (${s.progress.areas.body ?? "none decided"})`);
+  }
+  s.skills[e.skillId] = { name: e.name, ranks: [...e.ranks], rank: null, evidence: null, definedAt: e.at, rankPaidAt: null, discipline: e.discipline ?? null };
 };
 
 /** When the skill's next new rank pays again (ruling 253): a week after the last paid one, or now. */
