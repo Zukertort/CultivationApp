@@ -18,6 +18,8 @@ import {
   qiMultiplier,
   realmQiMultiplier,
   repetitionMultiplier,
+  rankUpPaysAt,
+  trainingGoldMultiplier,
   rouletteOutcome,
   type CultivatorState,
 } from "./index.js";
@@ -321,5 +323,38 @@ describe("unique skills (ruling 252)", () => {
     s = applyEvent(s, ev("SkillRankAchieved", AFTER + 8 * DAY, { skillId: "b", rankIndex: 1 }));
     expect(s.main.flags.filter((f) => f.code === "quick_mastery").map((f) => f.id)).toEqual(["a"]);
     expect(s.masteries).toHaveLength(2);
+  });
+});
+
+describe("rank-up rewards (ruling 253)", () => {
+  const AFTER = RULES_V1.skills.rulesFrom + DAY;
+  const born = ev("CultivatorCreated", AFTER - 2 * DAY, { name: "Ricardo", tzOffsetMinutes: -180, oath: OATH_TEXT });
+  const bjj = ev("SkillDefined", AFTER, { skillId: "bjj", name: "BJJ", ranks: ["white", "blue", "purple", "brown", "black"] });
+  const rank = (i: number, at: number, evidence = false) => ev("SkillRankAchieved", at, { skillId: "bjj", rankIndex: i, ...(evidence ? { evidence: { kind: "link", ref: "https://x" } } : {}) });
+  const G = RULES_V1.skills.rankUpGold;
+
+  it("pays a new rank once per skill per rolling week, never a re-recorded rank", () => {
+    let s = replay([born, bjj]);
+    const g0 = s.gold;
+    s = applyEvent(s, rank(0, AFTER + DAY));
+    // The Body gold multipliers apply (the companion's tier bonus here).
+    const unit = s.gold - g0;
+    expect(unit).toBeCloseTo(G * trainingGoldMultiplier(s, RULES_V1), 5);
+    s = applyEvent(s, rank(0, AFTER + 9 * DAY, true));
+    expect(s.gold - g0).toBeCloseTo(unit, 5);
+    // A faster rank is recorded but pays nothing.
+    s = applyEvent(s, rank(1, AFTER + 9 * DAY));
+    expect(s.gold - g0).toBeCloseTo(2 * unit, 1);
+    s = applyEvent(s, rank(2, AFTER + 12 * DAY));
+    expect(s.skills.bjj!.rank).toBe(2);
+    expect(s.gold - g0).toBeCloseTo(2 * unit, 1);
+    expect(rankUpPaysAt(s.skills.bjj!, RULES_V1)).toBe(AFTER + 16 * DAY);
+  });
+
+  it("refuses more than 10 ranks, and pays nothing for ranks before the rule's date", () => {
+    const s = replay([born]);
+    expect(code(() => applyEvent(s, ev("SkillDefined", AFTER, { skillId: "x", name: "X", ranks: Array.from({ length: 11 }, (_, i) => `r${i}`) })))).toBe("too_many_ranks");
+    const old = replay([created, ev("SkillDefined", T0, { skillId: "a", name: "A", ranks: ["1", "2"] })]);
+    expect(applyEvent(old, ev("SkillRankAchieved", T0 + DAY, { skillId: "a", rankIndex: 0 })).gold).toBe(old.gold);
   });
 });

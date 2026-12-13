@@ -113,6 +113,8 @@ export interface Skill {
   rank: number | null;
   evidence: Evidence | null;
   definedAt: number;
+  /** When a rank-up last paid gold (ruling 253), or null. */
+  rankPaidAt: number | null;
 }
 
 export interface CultivatorState {
@@ -546,9 +548,15 @@ const onSkillDefined: Handler<"SkillDefined"> = (s, e, rules) => {
   if (e.at >= rules.skills.rulesFrom) {
     if (skillNamed(s, e.name)) violate("skill_name_in_use", `you already have a skill named '${e.name.trim()}'`);
     if (e.ranks.length < rules.skills.minRanks) violate("too_few_ranks", `a skill needs at least ${rules.skills.minRanks} ranks`);
+    if (e.ranks.length > rules.skills.maxRanks) violate("too_many_ranks", `a skill has at most ${rules.skills.maxRanks} ranks`);
   }
-  s.skills[e.skillId] = { name: e.name, ranks: [...e.ranks], rank: null, evidence: null, definedAt: e.at };
+  s.skills[e.skillId] = { name: e.name, ranks: [...e.ranks], rank: null, evidence: null, definedAt: e.at, rankPaidAt: null };
 };
+
+/** When the skill's next new rank pays again (ruling 253): a week after the last paid one, or now. */
+export function rankUpPaysAt(skill: Skill, rules: RulesConfig): number {
+  return skill.rankPaidAt === null ? -Infinity : skill.rankPaidAt + rules.skills.rankUpCooldownDays * DAY;
+}
 
 const onRankAchieved: Handler<"SkillRankAchieved"> = (s, e, rules) => {
   const skill = s.skills[e.skillId];
@@ -564,6 +572,11 @@ const onRankAchieved: Handler<"SkillRankAchieved"> = (s, e, rules) => {
   }
   skill.rank = e.rankIndex;
   skill.evidence = e.evidence ?? null;
+  // A new rank pays gold, once per skill per rolling week (ruling 253); while dead the clamp takes it back.
+  if (e.at >= rules.skills.rulesFrom && rankUpPaysAt(skill, rules) <= e.at) {
+    earnGold(s, rules.skills.rankUpGold * trainingGoldMultiplier(s, rules));
+    skill.rankPaidAt = e.at;
+  }
   if (e.rankIndex === skill.ranks.length - 1) {
     // A quick mastery is logged, never penalized (ruling 252).
     if (e.at >= rules.skills.rulesFrom && e.at - skill.definedAt < rules.skills.quickMasteryDays * DAY) {

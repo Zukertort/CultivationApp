@@ -26,6 +26,7 @@ import { runScalingScenarios } from "./scaling.js";
 import { runLegendaryScenarios } from "./legendary.js";
 import { runSoulCadenceScenarios } from "./soulcadence.js";
 import { runRouletteScenarios } from "./roulette.js";
+import { runRankScenarios } from "./ranks.js";
 import { runDateMoveScenarios } from "./datemove.js";
 
 const T0 = Date.UTC(2026, 10, 2, 3); // Monday 00:00 in Buenos Aires
@@ -150,5 +151,7 @@ runSoulCadenceScenarios(outDir);
 // 10. Roulette income against physical practice, across gold prizes (MVP item 6).
 runRouletteScenarios(outDir);
 runDateMoveScenarios(outDir);
+// 11. Rank-up rewards against physical practice, and the rank farmer (ruling 253).
+runRankScenarios(outDir);
 
 console.log(`\nCSV written to ${outDir}`);

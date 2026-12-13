@@ -14,11 +14,19 @@ import { useState } from "react";
 import { Image, View } from "react-native";
 import * as Crypto from "expo-crypto";
 import type { ClaimEvidence, Evidence } from "@cultivation/schema";
-import { haloVisibleUntil, poseStatus, readyHaloTickets, RULES_V1, skillNamed } from "@cultivation/rules";
+import { haloVisibleUntil, poseStatus, rankUpPaysAt, readyHaloTickets, RULES_V1, skillNamed } from "@cultivation/rules";
+import { now as clockNow } from "../../lib/clock";
 import { EvidencePicker } from "../../lib/evidence";
 import { Icon } from "../../lib/icons";
 import { useStore } from "../../lib/store";
 import { Button, C, Card, Chip, Field, Note, Row, Spot, T, cap, useSpotlight, when } from "../../lib/ui";
+
+/** The System's word for a paid rank-up, rotating (ruling 253). */
+const RANK_UP_LINES = [
+  (sk: string, rank: string) => `Rank up! '${sk}' reached ${rank}. Keep up the hard work!`,
+  (sk: string, rank: string) => `'${sk}': ${rank}. Every rank is proof of your training.`,
+  (sk: string, rank: string) => `Your body remembers what your will demanded. '${sk}' is now ${rank}.`,
+];
 
 const POSE_MARK = ["I", "II", "III", "IV", "V"];
 const POSE_MEDAL = ["pose_1", "pose_2", "pose_3", "pose_4", "pose_5"] as const;
@@ -136,14 +144,19 @@ function SkillRow({ id }: { id: string }) {
     setError(null);
     const newMastery = r.after.masteries.length > r.before.masteries.length;
     const posed = poseStatus(r.after).name !== poseStatus(r.before).name;
-    spotlight(
-      id,
-      pick === current
-        ? `"${rank}" in ${sk.name}: new evidence recorded.`
-        : newMastery
-          ? `Mastery of ${sk.name}! A halo and a halo ticket are yours${posed ? `, and the ${cap(poseStatus(r.after).name)} pose` : ""}.`
-          : `${sk.name}: rank "${rank}" reached.`,
-    );
+    // A paid rank-up (ruling 253): the rotating line, the gold, the reward sound and a small burst.
+    const paid = r.after.skills[id]!.rankPaidAt !== sk.rankPaidAt;
+    const gold = r.after.gold - r.before.gold;
+    const mastery = `Mastery of ${sk.name}! A halo and a halo ticket are yours${posed ? `, and the ${cap(poseStatus(r.after).name)} pose` : ""}.`;
+    if (pick === current) spotlight(id, `"${rank}" in ${sk.name}: new evidence recorded.`);
+    else if (paid) {
+      const line = RANK_UP_LINES[pick % RANK_UP_LINES.length]!(sk.name, rank);
+      spotlight(id, `${newMastery ? `${mastery} ` : ""}${line}${gold > 0 ? ` (+${gold.toFixed(1)} gold)` : ""}`, { celebrate: true });
+    } else {
+      const next = rankUpPaysAt(r.after.skills[id]!, RULES_V1);
+      const unpaid = Number.isFinite(next) && next > clockNow() ? ` One paid rank-up a week per skill: the next pays from ${when(next)}.` : "";
+      spotlight(id, newMastery ? `${mastery}${unpaid}` : `${sk.name}: rank "${rank}" reached.${unpaid}`);
+    }
   };
 
   const sameRank = pick !== null && pick === current;
@@ -159,6 +172,7 @@ function SkillRow({ id }: { id: string }) {
         ) : null}
       </Row>
       <T muted>{`Rank: ${current === null ? "none yet" : `${sk.ranks[current]} (${current + 1} of ${sk.ranks.length})`} · Mastery: ${sk.ranks[top]}`}</T>
+      {!mastered ? <RankUpPay paysAt={rankUpPaysAt(sk, RULES_V1)} /> : null}
       {sk.evidence ? <EvidenceView evidence={sk.evidence} /> : null}
       {open ? (
         <View style={{ gap: 8 }}>
@@ -202,6 +216,17 @@ function SkillRow({ id }: { id: string }) {
   );
 }
 
+/** What the next new rank pays, or when it pays again (ruling 253). */
+function RankUpPay({ paysAt }: { paysAt: number }) {
+  const { now, state } = useStore();
+  if (state.progress.diedAt !== null) return <T muted>While dead, a new rank pays nothing.</T>;
+  return paysAt > now ? (
+    <T muted>{`A new rank is recorded now, but pays nothing until ${when(paysAt)} (one paid rank-up a week per skill).`}</T>
+  ) : (
+    <T muted>{`The next new rank pays ${RULES_V1.skills.rankUpGold} gold, with your gold bonuses.`}</T>
+  );
+}
+
 /** Define a skill: its name and its ranks in order; the last is mastery. Closes on save (ruling 228). */
 export function NewSkillCard() {
   const { log, state } = useStore();
@@ -224,7 +249,7 @@ export function NewSkillCard() {
   const define = async () => {
     if (taken) return;
     if (ranks.length < minRanks) return setError(`List at least ${minRanks} ranks, lowest first: mastery means progressing past a first rank.`);
-    if (ranks.length > 20) return setError("At most 20 ranks.");
+    if (ranks.length > RULES_V1.skills.maxRanks) return setError(`At most ${RULES_V1.skills.maxRanks} ranks.`);
     if (tooLong) return setError(`"${tooLong.slice(0, 20)}…" is longer than 40 characters.`);
     const skillId = Crypto.randomUUID();
     const r = await log({ type: "SkillDefined", skillId, name: name.trim(), ranks });

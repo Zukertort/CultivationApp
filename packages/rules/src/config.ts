@@ -429,7 +429,19 @@ export interface RulesConfig {
    * case) and at least `minRanks` ranks, and a mastery within `quickMasteryDays` of the skill's definition is logged
    * in the integrity log. Events before `rulesFrom` replay as they were (duplicates and one-rank skills are kept).
    */
-  skills: { rulesFrom: number; minRanks: number; quickMasteryDays: number };
+  skills: {
+    rulesFrom: number;
+    minRanks: number;
+    quickMasteryDays: number;
+    /** Ranks a new skill may have (ruling 253). */
+    maxRanks: number;
+    /**
+     * A new rank above the current one pays this gold, with the Body gold multipliers (ruling 253); at most one paid
+     * rank-up per skill per `rankUpCooldownDays` rolling days. Re-recording a rank pays nothing.
+     */
+    rankUpGold: number;
+    rankUpCooldownDays: number;
+  };
   /** Qi for petting the Lion, once a local day, before multipliers (ruling 127). SIM. */
   lionPetQi: number;
   rest: {
@@ -518,7 +530,8 @@ export const RULES_V1: RulesConfig = Object.freeze({
   ],
   halo: { visibleDays: 30, ticketDays: 90, legendaryBonus: 0.1 },
   // Dec 13, 2026, 02:30 UTC: the session that added the rule (ruling 252); earlier skills are kept as they were.
-  skills: { rulesFrom: Date.UTC(2026, 11, 13, 2, 30), minRanks: 2, quickMasteryDays: 7 },
+  // SIM: tools/sim/src/ranks.ts sets rankUpGold in days of physical-practice income (ruling 253).
+  skills: { rulesFrom: Date.UTC(2026, 11, 13, 2, 30), minRanks: 2, quickMasteryDays: 7, maxRanks: 10, rankUpGold: 17, rankUpCooldownDays: 7 },
   // About a third of a daily mid study session.
   lionPetQi: 3,
   rest: {

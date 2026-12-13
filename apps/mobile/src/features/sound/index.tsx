@@ -26,6 +26,7 @@ export const EVENT_SOUND: Partial<Record<GameEventType, SoundId>> = {
   MainQuestCancelled: "loss",
   BodyActivityLogged: "complete",
   SoulTaskLogged: "complete",
+  SkillRankAchieved: "complete",
   SoulActivityDefined: "tap",
   SoulActivityArchived: "tap",
   CompanionPetted: "tap",
@@ -74,6 +75,8 @@ export function LogSounds() {
     const first = fresh.find((e) => EVENT_SOUND[e.type] !== undefined);
     // A stressful task conquered plays the reward (ruling 226).
     if (first?.type === "MainTaskCompleted" && state.main.tasks[first.taskId]?.stressful) return play("reward");
+    // A paid rank-up plays the reward (ruling 253).
+    if (first?.type === "SkillRankAchieved" && state.skills[first.skillId]?.rankPaidAt === first.at) return play("reward");
     if (first) play(EVENT_SOUND[first.type]!);
   }, [events, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
