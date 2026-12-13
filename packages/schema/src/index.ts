@@ -134,6 +134,26 @@ export const HeartDemonDeleted = z.object({
  */
 export const SoulDrop = z.enum(["none", "gold", "qi", "gain_potion", "legendary_potion", "legendary", "lose_gold", "lose_qi", "lose_item"]);
 
+/**
+ * A soul activity the cultivator practices (ruling 249): meditation, journaling, therapy.
+ * Its name and description are Soul content for the privacy filter (opt-in only).
+ */
+export const SoulActivityDefined = z.object({
+  ...base,
+  type: z.literal("SoulActivityDefined"),
+  activityId: id,
+  name: z.string().min(1).max(60),
+  description: z.string().min(1).max(2000).optional(),
+});
+
+/** Archives a soul activity, or restores it (ruling 249); history keeps its name. */
+export const SoulActivityArchived = z.object({
+  ...base,
+  type: z.literal("SoulActivityArchived"),
+  activityId: id,
+  archived: z.boolean(),
+});
+
 /** A completed positive task or a logged negative task; the polarity comes from the demon's definition. */
 export const SoulTaskLogged = z.object({
   ...base,
@@ -146,6 +166,8 @@ export const SoulTaskLogged = z.object({
   drop: SoulDrop.optional(),
   /** The slot the server rolled for a "legendary" drop (ruling 176). */
   legendarySlot: GearSlot.optional(),
+  /** The soul activity of this session (ruling 249); no effect on damage, rewards or rolls. */
+  activityId: id.optional(),
 });
 
 /** A soul quest attacks several demons at once (one meditation session against several demons). */
@@ -169,6 +191,8 @@ export const SoulQuestCompleted = z.object({
   drops: z.array(SoulDrop).max(20).optional(),
   /** The slots rolled for its "legendary" drops, in order (ruling 176). */
   legendarySlots: z.array(GearSlot).max(20).optional(),
+  /** The soul activity of this session (ruling 249); no effect on damage, rewards or rolls. */
+  activityId: id.optional(),
 });
 
 /**
@@ -865,6 +889,8 @@ export const GameEvent = z.discriminatedUnion("type", [
   HeartDemonCreated,
   HeartDemonRenamed,
   HeartDemonDeleted,
+  SoulActivityDefined,
+  SoulActivityArchived,
   SoulTaskLogged,
   SoulQuestDefined,
   SoulQuestCompleted,

@@ -11,6 +11,8 @@ import {
   onQuestCompleted,
   onQuestDefined,
   onSoulTaskLogged,
+  onSoulActivityDefined,
+  onSoulActivityArchived,
   crossCreditAttack,
   earnRolls,
   settleRolls,
@@ -760,6 +762,8 @@ const handlers: { [T in GameEvent["type"]]: Handler<T> } = {
   QuietHoursSet: (s, e) => {
     s.prefs.quiet = e.quiet && { ...e.quiet };
   },
+  SoulActivityDefined: (s, e) => onSoulActivityDefined(s.soul, e),
+  SoulActivityArchived: (s, e) => onSoulActivityArchived(s.soul, e),
   SoulTaskLogged: (s, e, rules) => {
     const polarity = onSoulTaskLogged(s.soul, e, rules);
     // Practice counts against the Soul tax; a relapse doesn't (ruling 31).

@@ -26,6 +26,8 @@ export const EVENT_SOUND: Partial<Record<GameEventType, SoundId>> = {
   MainQuestCancelled: "loss",
   BodyActivityLogged: "complete",
   SoulTaskLogged: "complete",
+  SoulActivityDefined: "tap",
+  SoulActivityArchived: "tap",
   CompanionPetted: "tap",
   TribulationDeclared: "tap",
   TribulationClaimed: "reward",

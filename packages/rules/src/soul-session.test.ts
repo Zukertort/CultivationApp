@@ -59,3 +59,34 @@ describe("the new-demon prompt", () => {
     expect(newDemonPrompt(beaten.soul, T0 + H + 7 * DAY, RULES_V1)).toEqual({ demons: 1, nextAllowedAt: null });
   });
 });
+
+describe("soul activities (ruling 249)", () => {
+  const meditation = ev("SoulActivityDefined", T0 + 45 * DAY, { activityId: "med", name: "Meditation", description: "20 minutes, morning" });
+
+  it("counts sessions per activity and remembers the demons its last session hit, with no change to damage", () => {
+    let s = apply(seven(), meditation);
+    const plain = apply(s, ev("SoulQuestDefined", T0 + 50 * DAY, { questId: "q", name: "Session", demonIds: ["d0", "d1"] }), ev("SoulQuestCompleted", T0 + 50 * DAY + 1, { questId: "q" }));
+    s = apply(s, ev("SoulQuestDefined", T0 + 50 * DAY, { questId: "q", name: "Session", demonIds: ["d0", "d1"] }), ev("SoulQuestCompleted", T0 + 50 * DAY + 1, { questId: "q", activityId: "med" }));
+    expect(s.soul.demons.d0!.hp).toBe(plain.soul.demons.d0!.hp);
+    expect(s.soul.activities.med).toMatchObject({ sessions: 1, lastDemonIds: ["d0", "d1"] });
+    s = apply(s, ev("SoulTaskLogged", T0 + 51 * DAY, { taskId: "d2+", activityId: "med" }));
+    expect(s.soul.activities.med).toMatchObject({ sessions: 2, lastDemonIds: ["d2"] });
+  });
+
+  it("refuses an archived or unknown activity and a duplicate name, and restores", () => {
+    let s = apply(seven(), meditation, ev("SoulActivityArchived", T0 + 46 * DAY, { activityId: "med", archived: true }));
+    const code = (fn: () => unknown) => {
+      try {
+        fn();
+      } catch (e) {
+        return (e as { code?: string }).code;
+      }
+      return undefined;
+    };
+    expect(code(() => apply(s, ev("SoulTaskLogged", T0 + 50 * DAY, { taskId: "d0+", activityId: "med" })))).toBe("activity_archived");
+    expect(code(() => apply(s, ev("SoulTaskLogged", T0 + 50 * DAY, { taskId: "d0+", activityId: "nope" })))).toBe("unknown_activity");
+    s = apply(s, ev("SoulActivityArchived", T0 + 51 * DAY, { activityId: "med", archived: false }));
+    expect(code(() => apply(s, ev("SoulActivityDefined", T0 + 52 * DAY, { activityId: "m2", name: "meditation" })))).toBe("activity_name_in_use");
+    expect(s.soul.activities.med!.name).toBe("Meditation");
+  });
+});
