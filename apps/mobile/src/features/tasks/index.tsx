@@ -4,7 +4,8 @@
  * 220-228), archived tasks, and tasks done this week (calibrate or do again)
  * collapsed at the bottom.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { View } from "react-native";
 import * as Crypto from "expo-crypto";
 import { cultivationStreak, deviationStatus, mainTaskStatus, staleTasks, taxForecast } from "@cultivation/rules";
 import { useDeviceSetting } from "../../lib/device-setting";
@@ -12,6 +13,7 @@ import { endOfLocalDay } from "../../lib/fields";
 import { useStore } from "../../lib/store";
 import { Amount, Button, Card, Chip, Row, Screen, T, relative, useSpotlight, useSpotlightTarget, when, words } from "../../lib/ui";
 import { FILTERS, filterShowing, visibleItems, type TaskFilter } from "./filter";
+import { NewItemButton, Sheet } from "./new-sheet";
 import { TaskForm, draftFields, type TaskDraft } from "./form";
 import { QuestForm } from "./quest-form";
 import { DoneRecently, QuestCard, TaskRow, useAct } from "./rows";
@@ -22,6 +24,9 @@ export function TasksScreen() {
   const m = state.main;
   const [taskForm, setTaskForm] = useState<{ key: number; initial: Partial<TaskDraft> } | null>(null);
   const [questForm, setQuestForm] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const closeTask = useCallback(() => setTaskForm(null), []);
+  const closeQuest = useCallback(() => setQuestForm(false), []);
   // The filter and the expanded quests are device settings (ruling 256).
   const [filter, setFilter] = useDeviceSetting<TaskFilter>("tasks_filter", "today", (raw) => {
     const v = JSON.parse(raw) as TaskFilter;
@@ -52,8 +57,32 @@ export function TasksScreen() {
   const stale = staleTasks(state);
   const tax = taxForecast(state);
 
+  // The "+" and the forms as sheets over the list (ruling 257).
+  const overlay = taskForm ? (
+    <Sheet onClose={closeTask}>
+      <NewTask key={taskForm.key} initial={taskForm.initial} onClose={closeTask} />
+    </Sheet>
+  ) : questForm ? (
+    <Sheet onClose={closeQuest}>
+      <QuestForm onClose={closeQuest} />
+    </Sheet>
+  ) : (
+    <NewItemButton
+      open={menu}
+      setOpen={setMenu}
+      onTask={() => {
+        setMenu(false);
+        setTaskForm({ key: Date.now(), initial: {} });
+      }}
+      onQuest={() => {
+        setMenu(false);
+        setQuestForm(true);
+      }}
+    />
+  );
+
   return (
-    <Screen>
+    <Screen overlay={overlay}>
       <Row gap={16}>
         <T style={{ fontSize: 20, fontWeight: "800" }}>
           <Amount kind="qi" value={state.qi} size={22} />
@@ -118,12 +147,6 @@ export function TasksScreen() {
         </Card>
       ) : null}
 
-      {taskForm ? (
-        <NewTask key={taskForm.key} initial={taskForm.initial} onClose={() => setTaskForm(null)} />
-      ) : (
-        <Button label="New task" kind="ghost" onPress={() => setTaskForm({ key: Date.now(), initial: {} })} />
-      )}
-      {questForm ? <QuestForm onClose={() => setQuestForm(false)} /> : <Button label="New quest" kind="ghost" onPress={() => setQuestForm(true)} />}
 
       {archived.length > 0 ? (
         <Card title="Archived">
@@ -141,6 +164,8 @@ export function TasksScreen() {
       ) : null}
 
       <DoneRecently onAgain={(initial) => setTaskForm({ key: Date.now(), initial })} />
+      {/* Room under the last card for the "+" (ruling 257). */}
+      <View style={{ height: 64 }} />
     </Screen>
   );
 }

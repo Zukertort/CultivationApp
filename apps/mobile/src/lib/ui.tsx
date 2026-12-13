@@ -123,7 +123,7 @@ const ScreenCtx = createContext<ScreenValue | null>(null);
  * edge-to-edge no longer does by resizing the window. Every screen gets the "Back to top" arrow (ruling 255): it
  * appears at the bottom center once scrolled past about one screen's height and hides again near the top.
  */
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
   const scroll = useRef<KeyboardAwareScrollViewRef>(null);
   const content = useRef<HostInstance>(null);
   const gutter = useContext(PathGutterContext);
@@ -173,6 +173,8 @@ export function Screen({ children }: { children: ReactNode }) {
           </Pressable>
         </View>
       ) : null}
+      {/* A screen's own floating layer (the Tasks "+" and its sheets, ruling 257), above the list. */}
+      {overlay}
     </SafeAreaView>
   );
 }
