@@ -1,10 +1,11 @@
 /** Small shared UI kit: a dark ink-and-gold look until the real art arrives. */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, Text, TextInput, View, type HostInstance, type TextInputProps } from "react-native";
+import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Animated, Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance, type TextInputProps } from "react-native";
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import type { SoulColor } from "@cultivation/rules";
 import { now } from "./clock";
+import { ICON_FILES } from "./icons-manifest";
 
 export const C = {
   bg: "#14121c",
@@ -86,7 +87,7 @@ function SystemBanner({ text, style, onDone }: { text: string; style: BannerStyl
     <Animated.View pointerEvents="box-none" style={[s.bannerWrap, { top: insets.top + 8, opacity: fade, transform: [{ scale: pop }] }]}>
       <Pressable accessibilityRole="alert" onPress={onDone} style={[s.banner, style.error && { borderColor: C.danger }, style.celebrate && s.bannerCelebrate]}>
         <Text style={[s.bannerLabel, style.error && { color: C.danger }]}>{style.celebrate ? "✦ System ✦" : "System"}</Text>
-        <Text style={[s.text, style.error && { color: C.danger }]}>{text}</Text>
+        <Text style={[s.text, style.error && { color: C.danger }]}>{withAmounts(text)}</Text>
       </Pressable>
     </Animated.View>
   );
@@ -189,7 +190,46 @@ export function Card({ title, children, right }: { title?: string; children: Rea
 }
 
 export function T({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: object }) {
-  return <Text style={[s.text, muted && s.muted, style]}>{children}</Text>;
+  return <Text style={[s.text, muted && s.muted, style]}>{withAmounts(children)}</Text>;
+}
+
+/**
+ * A Qi or gold amount (ruling 251): the qi.png or gold.png icon (ruling 214), then the number, inline in any text,
+ * so every screen shows amounts the same way. A number is shown with `digits` decimals ("+" first when `sign`).
+ * Screen readers hear "12.5 Qi". The word is the fallback when the icon is missing.
+ */
+export function Amount({ kind, value, digits = 1, sign = false, size = 16 }: { kind: "qi" | "gold"; value: number | string; digits?: number; sign?: boolean; size?: number }) {
+  const n = typeof value === "number" ? `${sign && value > 0 ? "+" : ""}${value.toFixed(digits)}` : value;
+  const word = kind === "qi" ? "Qi" : "gold";
+  const src = ICON_FILES[kind];
+  return (
+    <Text accessibilityLabel={`${n} ${word}`}>
+      {src ? <Image accessibilityIgnoresInvertColors source={src} style={{ width: size, height: size }} resizeMode="contain" /> : null}
+      {src ? `\u2009${n}` : `${n} ${word}`}
+    </Text>
+  );
+}
+
+/** "12.5 Qi", "+3 gold", "1,400 Qi" inside a sentence: the number and the word that follows it. Percentages don't match. */
+const AMOUNT = /([+\u2212-]?\d[\d,]*(?:\.\d+)?) (Qi|gold)\b/g;
+
+/** Text with every "N Qi" and "N gold" drawn as an <Amount> (ruling 251); anything else is returned as it was. */
+export function withAmounts(children: ReactNode): ReactNode {
+  if (typeof children === "string") {
+    if (!AMOUNT.test(children)) return children;
+    AMOUNT.lastIndex = 0;
+    const out: ReactNode[] = [];
+    let last = 0;
+    for (const m of children.matchAll(AMOUNT)) {
+      if (m.index > last) out.push(children.slice(last, m.index));
+      out.push(<Amount key={m.index} kind={m[2] === "Qi" ? "qi" : "gold"} value={m[1]!} />);
+      last = m.index + m[0].length;
+    }
+    if (last < children.length) out.push(children.slice(last));
+    return out;
+  }
+  if (Array.isArray(children)) return Children.map(children, (c) => (isValidElement(c) ? c : withAmounts(c)));
+  return children;
 }
 
 /** A horizontal meter, 0..1, with optional threshold ticks (also 0..1). */
@@ -206,14 +246,16 @@ export function Meter({ value, color = C.gold, ticks = [] }: { value: number; co
 }
 
 export function Button({ label, onPress, kind = "primary", disabled }: { label: string; onPress: () => void; kind?: "primary" | "ghost" | "danger"; disabled?: boolean }) {
+  // The accessible name stays the plain label ("Buy (40 gold)"); the amounts are drawn with their icons.
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [s.btn, kind === "ghost" && s.btnGhost, kind === "danger" && s.btnDanger, (pressed || disabled) && { opacity: 0.6 }]}
     >
-      <Text style={[s.btnText, kind !== "primary" && { color: kind === "danger" ? C.danger : C.text }]}>{label}</Text>
+      <Text style={[s.btnText, kind !== "primary" && { color: kind === "danger" ? C.danger : C.text }]}>{withAmounts(label)}</Text>
     </Pressable>
   );
 }
@@ -243,7 +285,7 @@ export function Segmented<V extends string>({ value, options, onChange }: { valu
 /** One-line feedback after an action (System message or a rule violation). */
 export function Note({ text, error }: { text: string | null; error?: boolean }) {
   if (!text) return null;
-  return <Text style={[s.text, { color: error ? C.danger : C.good }]}>{text}</Text>;
+  return <Text style={[s.text, { color: error ? C.danger : C.good }]}>{withAmounts(text)}</Text>;
 }
 
 export function Row({ children, gap = 8 }: { children: ReactNode; gap?: number }) {

@@ -130,7 +130,7 @@ function DescriptionPanel({ item, id, name, description, editableUntil }: { item
   const act = useAct();
   const [text, setText] = useState(description ?? "");
   const [correcting, setCorrecting] = useState(false);
-  const label = `${target(item, name)}: description`;
+  const label = `${target(item, name)} · description`;
   if (description === null) {
     return (
       <View style={{ gap: 6 }}>

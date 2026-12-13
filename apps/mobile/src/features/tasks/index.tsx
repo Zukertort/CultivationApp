@@ -8,7 +8,7 @@ import * as Crypto from "expo-crypto";
 import { cultivationStreak, deviationStatus, mainQuestStatus, mainTaskStatus, staleTasks, taxForecast } from "@cultivation/rules";
 import { endOfLocalDay } from "../../lib/fields";
 import { useStore } from "../../lib/store";
-import { Button, Card, Row, Screen, T, relative, useSpotlight, when, words } from "../../lib/ui";
+import { Amount, Button, Card, Row, Screen, T, relative, useSpotlight, when, words } from "../../lib/ui";
 import { TaskForm, draftFields, type TaskDraft } from "./form";
 import { QuestForm } from "./quest-form";
 import { DoneRecently, QuestCard, TaskRow, useAct } from "./rows";
@@ -37,8 +37,12 @@ export function TasksScreen() {
   return (
     <Screen>
       <Row gap={16}>
-        <T style={{ fontSize: 20, fontWeight: "800" }}>Qi {state.qi.toFixed(1)}</T>
-        <T style={{ fontSize: 20, fontWeight: "800" }}>Gold {state.gold.toFixed(1)}</T>
+        <T style={{ fontSize: 20, fontWeight: "800" }}>
+          <Amount kind="qi" value={state.qi} size={22} />
+        </T>
+        <T style={{ fontSize: 20, fontWeight: "800" }}>
+          <Amount kind="gold" value={state.gold} size={22} />
+        </T>
         <T muted>
           Streak {streak.current} (best {streak.best})
         </T>
@@ -47,7 +51,7 @@ export function TasksScreen() {
       {deviation ? (
         <Card title="Qi deviation">
           <T>
-            Debt {deviation.debt.qi.toFixed(0)} Qi and {deviation.debt.gold.toFixed(0)} gold. Comeback: {deviation.done} of {deviation.needed} tasks by {when(deviation.windowEndsAt)}.
+            Debt <Amount kind="qi" value={deviation.debt.qi} digits={0} /> and <Amount kind="gold" value={deviation.debt.gold} digits={0} />. Comeback: {deviation.done} of {deviation.needed} tasks by {when(deviation.windowEndsAt)}.
           </T>
         </Card>
       ) : null}

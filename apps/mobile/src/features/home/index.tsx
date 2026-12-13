@@ -15,7 +15,7 @@ import { InboxCard } from "../inbox";
 import { IntegrityLogCard } from "../integrity";
 import { PoseSummary } from "../skills";
 import { useStore } from "../../lib/store";
-import { Button, C, Card, Row, SOUL_HEX, Screen, T, cap, words } from "../../lib/ui";
+import { Amount, Button, C, Card, Row, SOUL_HEX, Screen, T, cap, words } from "../../lib/ui";
 
 export function HomeScreen() {
   const { state } = useStore();
@@ -33,8 +33,12 @@ export function HomeScreen() {
           {status.tally !== null ? ` · tally ${status.tally}` : ""}
         </T>
         <Row gap={16}>
-          <T>Qi {state.qi.toFixed(1)}</T>
-          <T>Gold {state.gold.toFixed(1)}</T>
+          <T>
+            <Amount kind="qi" value={state.qi} size={18} />
+          </T>
+          <T>
+            <Amount kind="gold" value={state.gold} size={18} />
+          </T>
         </Row>
       </View>
 

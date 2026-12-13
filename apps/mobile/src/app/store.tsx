@@ -16,7 +16,7 @@ import { Icon } from "../lib/icons";
 import { useStore, type EventInput } from "../lib/store";
 import { WearablesSection } from "../features/wearables";
 import { OathPanel } from "../lib/oath";
-import { Button, C, Card, Chip, Field, Meter, Note, Row, Screen, Segmented, T, when, wholeNumber, words } from "../lib/ui";
+import { Amount, Button, C, Card, Chip, Field, Meter, Note, Row, Screen, Segmented, T, when, wholeNumber, words } from "../lib/ui";
 
 const SLOTS: readonly GearSlot[] = ["armor", "weapon"];
 const OFFERS: readonly { slot: GearSlot; kind: "robe" | "shop" }[] = [
@@ -56,10 +56,9 @@ export default function StoreScreen() {
     <Screen>
       <Row gap={16}>
         <T style={{ fontSize: 22, fontWeight: "800" }}>Store</T>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Icon name="gold" size={20} />
-          <T style={{ color: C.gold }}>Gold {state.gold.toFixed(1)}</T>
-        </View>
+        <T style={{ color: C.gold }}>
+          <Amount kind="gold" value={state.gold} size={20} />
+        </T>
       </Row>
       <GearWarnings />
       {dead ? <T muted>While dead nothing can be bought, sold or repaired, and nothing pays.</T> : null}
