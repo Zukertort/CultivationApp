@@ -18,7 +18,7 @@ export function CompletionCard() {
   const dead = state.progress.diedAt !== null;
   const ready = waiting.filter((w) => w.ready).length;
   const confirm = (w: (typeof waiting)[number]) =>
-    Alert.alert("Complete tribulation?", `Spend ${w.cost} Qi to complete "${w.title}". The order you complete them in is the order that counts.`, [
+    Alert.alert(`Tribulation: ${w.title}`, `Complete it? Spend ${w.cost} Qi to complete "${w.title}". The order you complete them in is the order that counts.`, [
       { text: "Not yet", style: "cancel" },
       {
         text: `Spend ${w.cost} Qi`,

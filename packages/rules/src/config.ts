@@ -152,6 +152,12 @@ export interface MainRules {
    * times within `churn.windowDays` (free moves not counted) is flagged.
    */
   dateMove: { freeMinutes: number; goldShare: number; churn: { moves: number; windowDays: number } };
+  /**
+   * Descriptions (rulings 224, 246): one added later can be edited or cleared for free
+   * within `editMinutes` of adding it, then it locks; `corrections` locked descriptions
+   * can be replaced per journey (the one-time fix), each in the integrity log.
+   */
+  description: { editMinutes: number; corrections: number };
   tax: {
     /** Main's tax for one idle day; a missed occurrence costs this x (period days / count). */
     main: { qi: number; gold: number };
@@ -482,7 +488,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.36.0",
+  version: "1.37.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -649,6 +655,7 @@ export const RULES_V1: RulesConfig = Object.freeze({
     extension: { windowDays: 3, minPrice: 5 },
     // SIM: tools/sim/src/datemove.ts (ruling 221).
     dateMove: { freeMinutes: 60, goldShare: 0.1, churn: { moves: 3, windowDays: 30 } },
+    description: { editMinutes: 60, corrections: 1 },
     tax: {
       main: { qi: 5, gold: 5 },
       sideFraction: 0.2,

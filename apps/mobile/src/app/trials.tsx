@@ -304,7 +304,7 @@ function TribulationCard({ id, t, st, onResult }: { id: string; t: Tribulation; 
   };
   const del = () => {
     const pr = tribulationDeletePrice(state, id, clockNow());
-    Alert.alert("Delete this tribulation?", `It costs ${price(pr)}${pr.kind === "open" ? " (taken like a failure, more than failing)" : ""} and is logged in the integrity log.`, [
+    Alert.alert(`Tribulation: ${t.title}`, `Delete this tribulation? It costs ${price(pr)}${pr.kind === "open" ? " (taken like a failure, more than failing)" : ""} and is logged in the integrity log.`, [
       { text: "Keep it", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => void log({ type: "TribulationDeleted", tribulationId: id }).then((r) => onResult(r.ok, r.ok ? "Deleted (logged)." : r.message)) },
     ]);
@@ -368,8 +368,8 @@ function PassedRow({ id, t, onResult }: { id: string; t: Tribulation; onResult: 
   const fake = () => {
     const pr = tribulationDeletePrice(state, id, clockNow());
     Alert.alert(
-      "Was this pass faked?",
-      `Deleting it costs ${price(pr)} and logs it as faked. Your level stays; the count toward the next step drops until another pass replaces it.`,
+      `Tribulation: ${t.title}`,
+      `Was this pass faked? Deleting it costs ${price(pr)} and logs it as faked. Your level stays; the count toward the next step drops until another pass replaces it.`,
       [
         { text: "Keep it", style: "cancel" },
         { text: "It was faked", style: "destructive", onPress: () => void log({ type: "TribulationDeleted", tribulationId: id }).then((r) => onResult(r.ok, r.ok ? "Deleted as faked (logged)." : r.message)) },
