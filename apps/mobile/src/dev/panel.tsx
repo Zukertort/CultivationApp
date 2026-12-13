@@ -187,8 +187,9 @@ function ScenarioControls() {
 const s = StyleSheet.create({
   badge: {
     position: "absolute",
-    right: 8,
-    maxWidth: "70%",
+    // Top left: the Trials, Body and Soul buttons hold the top right (ruling 250).
+    left: 8,
+    maxWidth: "60%",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
