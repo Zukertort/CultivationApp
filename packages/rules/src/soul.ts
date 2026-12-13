@@ -63,10 +63,22 @@ export interface DemonHistoryEntry {
   kind: "created" | "defeated" | "revived" | "renamed" | "deleted";
 }
 
+/** A soul activity (ruling 249): sessions counted, and the demons its last session hit. */
+export interface SoulActivity {
+  name: string;
+  description: string | null;
+  archived: boolean;
+  createdAt: number;
+  sessions: number;
+  lastDemonIds: string[];
+}
+
 export interface SoulState {
   color: SoulColor;
   demons: Record<string, HeartDemon>;
   quests: Record<string, SoulQuest>;
+  /** Soul activities (ruling 249). */
+  activities: Record<string, SoulActivity>;
   firstDemonAt: number | null;
   lastDemonCreatedAt: number | null;
   lastRevivalAt: number | null;
@@ -113,6 +125,7 @@ export function initialSoul(): SoulState {
     color: "broken",
     demons: {},
     quests: {},
+    activities: {},
     firstDemonAt: null,
     lastDemonCreatedAt: null,
     lastRevivalAt: null,
@@ -381,15 +394,47 @@ export function crossCreditAttack(soul: SoulState, demonId: string, at: number, 
   syncGoldenClock(soul, rules);
 }
 
+export function onSoulActivityDefined(soul: SoulState, e: EventOf<"SoulActivityDefined">): void {
+  if (soul.activities[e.activityId]) violate("duplicate_activity", `soul activity ${e.activityId} already exists`);
+  const key = e.name.trim().toLowerCase();
+  if (Object.values(soul.activities).some((a) => !a.archived && a.name.trim().toLowerCase() === key)) violate("activity_name_in_use", "an activity with this name exists");
+  soul.activities[e.activityId] = { name: e.name, description: e.description ?? null, archived: false, createdAt: e.at, sessions: 0, lastDemonIds: [] };
+}
+
+export function onSoulActivityArchived(soul: SoulState, e: EventOf<"SoulActivityArchived">): void {
+  const a = soul.activities[e.activityId];
+  if (!a) violate("unknown_activity", `soul activity ${e.activityId} does not exist`);
+  if (a.archived === e.archived) violate("activity_unchanged", `the activity is already ${e.archived ? "archived" : "active"}`);
+  a.archived = e.archived;
+}
+
+/** The session's activity, which must exist and not be archived (ruling 249). */
+function sessionActivity(soul: SoulState, activityId: string | undefined): SoulActivity | null {
+  if (activityId === undefined) return null;
+  const a = soul.activities[activityId];
+  if (!a) violate("unknown_activity", `soul activity ${activityId} does not exist`);
+  if (a.archived) violate("activity_archived", "restore the activity before logging a session with it");
+  return a;
+}
+
+function countSession(a: SoulActivity | null, demonIds: string[]): void {
+  if (!a) return;
+  a.sessions += 1;
+  a.lastDemonIds = demonIds;
+}
+
 /** Apply a soul task's HP change. Returns its polarity, which decides the kind of drop roll. */
 export function onSoulTaskLogged(soul: SoulState, e: EventOf<"SoulTaskLogged">, rules: RulesConfig): SoulPolarity {
+  const activity = sessionActivity(soul, e.activityId);
   for (const [demonId, d] of Object.entries(soul.demons)) {
     if (d.positiveTasks.some((t) => t.taskId === e.taskId)) {
+      countSession(activity, [demonId]);
       attack(soul, demonId, d, e.at, rules);
       syncGoldenClock(soul, rules);
       return "positive";
     }
     if (d.negativeTasks.some((t) => t.taskId === e.taskId)) {
+      if (activity) violate("activity_on_relapse", "an activity marks a practice session, not a relapse");
       setHp(soul, demonId, d, d.hp + rules.soul.negativeHeal, e.at, rules);
       return "negative";
     }
@@ -412,11 +457,13 @@ export function onQuestCompleted(soul: SoulState, e: EventOf<"SoulQuestCompleted
   const q = soul.quests[e.questId];
   if (!q) violate("unknown_quest", `soul quest ${e.questId} does not exist`);
   if (q.completedAt !== null) violate("quest_already_completed", "a soul quest expires when completed");
+  const activity = sessionActivity(soul, e.activityId);
   const targets = q.demonIds.flatMap((id) => {
     const d = soul.demons[id];
     return d ? [[id, d] as const] : [];
   });
   if (targets.length === 0) violate("quest_no_demons", "every demon linked to this quest was deleted");
+  countSession(activity, targets.map(([id]) => id));
   for (const [id, d] of targets) attack(soul, id, d, e.at, rules);
   q.completedAt = e.at;
   syncGoldenClock(soul, rules);

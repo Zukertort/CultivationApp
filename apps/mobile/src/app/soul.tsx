@@ -4,7 +4,7 @@ import * as Crypto from "expo-crypto";
 import { DAY, RULES_V1, demonCounts, demonDeletionPreview, localDay, newDemonPrompt, soulRollsLeft, type CultivatorState, type HeartDemon } from "@cultivation/rules";
 import { useAdvice } from "../lib/advisor";
 import { useStore } from "../lib/store";
-import { Button, C, Card, Field, Meter, Note, Row, SOUL_HEX, Screen, Spot, T, Toggle, cap, relative, useSpotlight } from "../lib/ui";
+import { Button, C, Card, Chip, Field, Meter, Note, Row, SOUL_HEX, Screen, Spot, T, Toggle, cap, relative, useSpotlight } from "../lib/ui";
 
 const W = RULES_V1.soul.weakening;
 
@@ -39,6 +39,8 @@ export default function Soul() {
 
       <NewDemonPrompt />
 
+      <Activities />
+
       {demons.map(([id, d]) => (
         <Spot key={id} id={id}>
           <DemonCard id={id} demon={d} onTask={(taskId, label) => void logTask(taskId, label)} />
@@ -62,7 +64,15 @@ function Session({ onResult }: { onResult: (ok: boolean, text: string) => void }
   // Ticked by default: the set records the demons unticked, so a new demon starts ticked.
   const [unticked, setUnticked] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
+  const [activityId, setActivityId] = useState<string | null>(null);
   const demons = Object.entries(state.soul.demons);
+  const activities = Object.entries(state.soul.activities).filter(([, a]) => !a.archived);
+  // Default (to review): picking an activity pre-ticks the demons its last session hit (ruling 249).
+  const pick = (id: string | null) => {
+    setActivityId(id);
+    const last = id === null ? [] : (state.soul.activities[id]?.lastDemonIds ?? []).filter((d) => state.soul.demons[d]);
+    if (last.length > 0) setUnticked(new Set(demons.map(([d]) => d).filter((d) => !last.includes(d))));
+  };
   const ticked = demons.filter(([id]) => !unticked.has(id));
   const rolls = soulRollsLeft(state.soul, localDay(now, state.tzOffsetMinutes), RULES_V1);
   const toggle = (id: string) =>
@@ -76,8 +86,9 @@ function Session({ onResult }: { onResult: (ok: boolean, text: string) => void }
   const logSession = async () => {
     setBusy(true);
     try {
-      const r = await sessionEvents(state, ticked.map(([id]) => id), log);
-      onResult(r.ok, r.ok ? `Session logged: −${RULES_V1.soul.positiveDamage}% to ${ticked.map(([, d]) => d.name).join(", ")}.` : r.message);
+      const activity = activityId === null ? null : state.soul.activities[activityId];
+      const r = await sessionEvents(state, ticked.map(([id]) => id), activityId, log);
+      onResult(r.ok, r.ok ? `${activity ? `${activity.name}` : "Session"} logged: −${RULES_V1.soul.positiveDamage}% to ${ticked.map(([, d]) => d.name).join(", ")}.` : r.message);
     } finally {
       setBusy(false);
     }
@@ -88,6 +99,17 @@ function Session({ onResult }: { onResult: (ok: boolean, text: string) => void }
       <T muted>
         One session (meditation, journaling, therapy, art) hits every ticked demon once. Defeated demons stay ticked: fighting them keeps them from reviving.
       </T>
+      {activities.length > 0 ? (
+        <View style={{ gap: 4 }}>
+          <T muted>Activity (optional)</T>
+          <Row>
+            <Chip label="None" on={activityId === null} onPress={() => pick(null)} />
+            {activities.map(([id, a]) => (
+              <Chip key={id} label={a.name} on={activityId === id} onPress={() => pick(id)} />
+            ))}
+          </Row>
+        </View>
+      ) : null}
       <Row>
         {demons.map(([id, d]) => (
           <Toggle key={id} label={`${d.name}${d.defeated ? " (defeated)" : ""}`} on={!unticked.has(id)} onChange={() => toggle(id)} />
@@ -106,16 +128,72 @@ function Session({ onResult }: { onResult: (ok: boolean, text: string) => void }
 type Log = ReturnType<typeof useStore>["log"];
 
 /** The events of one session: a quest over two or more demons, else the one demon's first positive task. */
-async function sessionEvents(state: CultivatorState, ids: string[], log: Log): Promise<{ ok: true } | { ok: false; message: string }> {
+async function sessionEvents(state: CultivatorState, ids: string[], activityId: string | null, log: Log): Promise<{ ok: true } | { ok: false; message: string }> {
+  const activity = activityId === null ? {} : { activityId };
   if (ids.length === 1) {
     const task = state.soul.demons[ids[0]!]?.positiveTasks[0];
     if (!task) return { ok: false, message: "This demon has no task that fights it." };
-    return log({ type: "SoulTaskLogged", taskId: task.taskId });
+    return log({ type: "SoulTaskLogged", taskId: task.taskId, ...activity });
   }
   const questId = Crypto.randomUUID();
   const defined = await log({ type: "SoulQuestDefined", questId, name: `Session ${new Date().toLocaleDateString()}`, demonIds: ids });
   if (!defined.ok) return defined;
-  return log({ type: "SoulQuestCompleted", questId });
+  return log({ type: "SoulQuestCompleted", questId, ...activity });
+}
+
+/**
+ * Soul activities (ruling 249): what a session was (meditation, journaling, therapy), with a count of
+ * sessions each. Archived ones keep their name and count. Names and descriptions are Soul content.
+ */
+function Activities() {
+  const { state, log } = useStore();
+  const spotlight = useSpotlight();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const all = Object.entries(state.soul.activities).sort(([, a], [, b]) => Number(a.archived) - Number(b.archived) || b.sessions - a.sessions);
+  const save = async () => {
+    const activityId = Crypto.randomUUID();
+    const r = await log({ type: "SoulActivityDefined", activityId, name: name.trim(), ...(description.trim() ? { description: description.trim() } : {}) });
+    if (!r.ok) return spotlight(null, r.message, { error: true });
+    setOpen(false);
+    setName("");
+    setDescription("");
+    spotlight(activityId, `Soul activity "${name.trim()}" added. Pick it when you log a session.`);
+  };
+  const archive = async (id: string, archived: boolean) => {
+    const r = await log({ type: "SoulActivityArchived", activityId: id, archived });
+    if (!r.ok) spotlight(null, r.message, { error: true });
+  };
+  return (
+    <Card title="Soul activities">
+      <T muted>What your sessions are: meditation, journaling, therapy, art. Picking one when you log a session is optional and changes no damage or reward.</T>
+      {all.map(([id, a]) => (
+        <Spot key={id} id={id}>
+          <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 8 }}>
+            <T style={{ fontWeight: "700", color: a.archived ? C.muted : C.text }}>{`${a.name}${a.archived ? " (archived)" : ""}`}</T>
+            {a.description ? <T muted>{a.description}</T> : null}
+            <Row>
+              <T muted>{`${a.sessions} session${a.sessions === 1 ? "" : "s"}`}</T>
+              <Button label={a.archived ? "Restore" : "Archive"} kind="ghost" onPress={() => void archive(id, !a.archived)} />
+            </Row>
+          </View>
+        </Spot>
+      ))}
+      {open ? (
+        <View style={{ gap: 8 }}>
+          <Field label="Name" value={name} onChangeText={setName} maxLength={60} placeholder="e.g. Meditation" />
+          <Field label="Description (optional)" value={description} onChangeText={setDescription} maxLength={2000} multiline />
+          <Row>
+            <Button label="Add the activity" disabled={!name.trim()} onPress={() => void save()} />
+            <Button label="Cancel" kind="ghost" onPress={() => setOpen(false)} />
+          </Row>
+        </View>
+      ) : (
+        <Button label="New activity" kind="ghost" onPress={() => setOpen(true)} />
+      )}
+    </Card>
+  );
 }
 
 /** After every demon is defeated: the advisor's suggestion to name a new one (ruling 184; static text until the LLM). */
