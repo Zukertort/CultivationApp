@@ -7,8 +7,8 @@
  * word (226). The quest's own controls sit in its gold header ("Quest options"), apart
  * from its members' ("Task options"), and every panel and dialog names its target (246).
  */
-import { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import * as Crypto from "expo-crypto";
 import type { Difficulty, Period } from "@cultivation/schema";
 import {
@@ -27,7 +27,8 @@ import {
 import { DateField, clockText, daysLeft, effortLabel, endOfLocalDay } from "../../lib/fields";
 import { now as clockNow } from "../../lib/clock";
 import { useStore, type EventInput, type LogResult } from "../../lib/store";
-import { Button, C, Card, Field, Row, Segmented, Spot, T, Toggle, relative, useSpotlight, when, words } from "../../lib/ui";
+import { Button, C, Card, Field, Row, Segmented, Spot, T, Toggle, relative, useSpotlight, useSpotlightTarget, when, words } from "../../lib/ui";
+import { questProgress, taskUrgency } from "./filter";
 import { DIFFICULTIES, EMPTY_DRAFT, TaskForm, TimeFields, WEEKDAYS, draftFields, type TaskDraft, type TimeDraft } from "./form";
 
 /** The System's word for a stressful task conquered, rotating (ruling 226). */
@@ -299,8 +300,11 @@ export function TaskRow({ id, t, member }: { id: string; t: MainTask; member?: b
   );
 }
 
-export function QuestCard({ id, q }: { id: string; q: MainQuest }) {
+/** A quest's card: collapsed to its header, progress and next date until tapped (ruling 256). */
+export function QuestCard({ id, q, expanded, onToggle }: { id: string; q: MainQuest; expanded: boolean; onToggle: () => void }) {
   const { state, now } = useStore();
+  const progress = questProgress(state, id, now);
+  const memberOrder = (tid: string) => (progress.open.includes(tid) ? taskUrgency(state, tid, now) : Number.MAX_VALUE);
   const act = useAct();
   const [more, setMore] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -313,10 +317,20 @@ export function QuestCard({ id, q }: { id: string; q: MainQuest }) {
       <Card>
         {/* The quest's own header and controls (ruling 246), apart from its members'. */}
         <View style={s.questHead}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-            <T style={{ flex: 1, color: C.gold, fontWeight: "800", fontSize: 16 }}>{`Quest: ${q.name}`}</T>
-            <T muted>{st === "expired" ? "Expired" : relative(deadline, now)}</T>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${expanded ? "Collapse" : "Expand"} the quest ${q.name}`}
+            onPress={onToggle}
+            style={{ gap: 4 }}
+          >
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <T style={{ flex: 1, color: C.gold, fontWeight: "800", fontSize: 16 }}>{`${expanded ? "▾" : "▸"} Quest: ${q.name}`}</T>
+              <T style={{ fontWeight: "700" }}>{`${progress.done}/${progress.total}`}</T>
+            </View>
+            <T muted>{st === "expired" ? "Expired" : `Next: ${when(progress.next)} (${relative(progress.next, now)})`}</T>
+          </Pressable>
+          {expanded ? (
+            <>
           <T muted>
             Due {when(deadline)} · {daysLeft(deadline, now)}
             {prep ? ` · prepares for "${prep.title}"` : ""}
@@ -371,19 +385,26 @@ export function QuestCard({ id, q }: { id: string; q: MainQuest }) {
               }}
             />
           ) : null}
+            </>
+          ) : null}
         </View>
-        <View style={s.divider}>
-          <View style={s.rule} />
-          <T muted>Tasks in this quest</T>
-          <View style={s.rule} />
-        </View>
-        <View style={{ gap: 10, paddingLeft: 12 }}>
-          {q.taskIds.map((tid) => {
-            const t = state.main.tasks[tid]!;
-            const ts = mainTaskStatus(state, tid);
-            return ts === "open" || ts === "expired" ? <TaskRow key={tid} id={tid} t={t} member /> : <T key={tid} muted>{`${t.name}: ${ts}`}</T>;
-          })}
-        </View>
+        {expanded ? (
+          <>
+            <View style={s.divider}>
+              <View style={s.rule} />
+              <T muted>Tasks in this quest</T>
+              <View style={s.rule} />
+            </View>
+            <View style={{ gap: 10, paddingLeft: 12 }}>
+              {/* Open members first, most urgent first (ruling 256). */}
+              {[...q.taskIds].sort((a, b) => memberOrder(a) - memberOrder(b)).map((tid) => {
+                const t = state.main.tasks[tid]!;
+                const ts = mainTaskStatus(state, tid);
+                return ts === "open" || ts === "expired" ? <TaskRow key={tid} id={tid} t={t} member /> : <T key={tid} muted>{`${t.name}: ${ts}`}</T>;
+              })}
+            </View>
+          </>
+        ) : null}
       </Card>
     </Spot>
   );
@@ -399,13 +420,22 @@ const s = StyleSheet.create({
 export function DoneRecently({ onAgain }: { onAgain: (draft: Partial<TaskDraft>) => void }) {
   const { state, now } = useStore();
   const [open, setOpen] = useState<string | null>(null);
+  // Collapsed at the bottom of the tab (ruling 256); a spotlight on one of them opens it.
+  const [shown, setShown] = useState(false);
+  const target = useSpotlightTarget();
   const recent = Object.entries(state.main.tasks)
     .filter(([, t]) => !t.recurring && t.status === "completed" && t.completedAt !== null && now - t.completedAt < 7 * 24 * 3600_000)
     .sort(([, a], [, b]) => b.completedAt! - a.completedAt!);
+  const targetId = target?.id ?? null;
+  useEffect(() => {
+    if (targetId !== null && state.main.tasks[targetId]?.status === "completed") setShown(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.seq]);
+  const showing = shown;
   if (recent.length === 0) return null;
   return (
-    <Card title="Done this week">
-      {recent.map(([id, t]) => (
+    <Card title="Done this week" right={<Button label={showing ? "Hide" : `Show ${recent.length}`} kind="ghost" onPress={() => setShown(!showing)} />}>
+      {!showing ? null : recent.map(([id, t]) => (
         <Spot key={id} id={id}>
           <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 8 }}>
             <T>{t.name}</T>
