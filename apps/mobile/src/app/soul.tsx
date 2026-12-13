@@ -111,6 +111,8 @@ function Session({ onResult }: { onResult: (ok: boolean, text: string) => void }
           </Row>
         </View>
       ) : null}
+      {/* Says what the demon buttons do, like the Activity heading above (ruling 258). */}
+      <T muted>Heart demons this session fought</T>
       <Row>
         {demons.map(([id, d]) => (
           <Toggle key={id} label={`${d.name}${d.defeated ? " (defeated)" : ""}`} on={!unticked.has(id)} onChange={() => toggle(id)} />
