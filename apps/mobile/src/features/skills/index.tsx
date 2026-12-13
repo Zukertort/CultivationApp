@@ -16,19 +16,21 @@ import * as Crypto from "expo-crypto";
 import type { ClaimEvidence, Evidence } from "@cultivation/schema";
 import { haloVisibleUntil, poseStatus, readyHaloTickets, RULES_V1 } from "@cultivation/rules";
 import { EvidencePicker } from "../../lib/evidence";
+import { Icon } from "../../lib/icons";
 import { useStore } from "../../lib/store";
 import { Button, C, Card, Chip, Field, Note, Row, Spot, T, cap, useSpotlight, when } from "../../lib/ui";
 
 const POSE_MARK = ["I", "II", "III", "IV", "V"];
+const POSE_MEDAL = ["pose_1", "pose_2", "pose_3", "pose_4", "pose_5"] as const;
 const pct = (x: number) => `+${Math.round(x * 100)}% Qi`;
 
-/** The pose emblem (I to V), as on the avatar card. */
-export function PoseEmblem({ index }: { index: number }) {
-  return (
-    <View style={{ minWidth: 30, height: 30, paddingHorizontal: 6, borderRadius: 15, borderWidth: 2, borderColor: C.gold, backgroundColor: C.bg, alignItems: "center", justifyContent: "center" }}>
-      <T style={{ color: C.gold, fontWeight: "800", fontSize: 12 }}>{POSE_MARK[index] ?? "?"}</T>
-    </View>
-  );
+/**
+ * The pose medal (ruling 248, amends 230): Standing plain bronze, Heroic bronze laurel, Warrior silver swords,
+ * Knight gold shield, King jade-gold crown. The old I-V mark is the fallback when the image is missing.
+ */
+export function PoseMedal({ index, size = 44 }: { index: number; size?: number }) {
+  const medal = POSE_MEDAL[index];
+  return medal ? <Icon name={medal} size={size} fallback={POSE_MARK[index]} /> : null;
 }
 
 /** Emblem, pose name and bonus, and what the next pose needs (ruling 230). */
@@ -37,7 +39,7 @@ export function PoseSummary() {
   const p = poseStatus(state);
   return (
     <Row gap={10}>
-      <PoseEmblem index={p.index} />
+      <PoseMedal index={p.index} />
       <View style={{ flex: 1, gap: 2 }}>
         <T>{`${cap(p.name)} pose${p.qiBonus > 0 ? ` · ${pct(p.qiBonus)} on every gain` : " · no bonus"}`}</T>
         <T muted>
@@ -149,7 +151,12 @@ function SkillRow({ id }: { id: string }) {
     <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 8 }}>
       <Row>
         <T style={{ fontWeight: "700" }}>{sk.name}</T>
-        {mastered ? <T style={{ color: C.gold, fontWeight: "700" }}>Mastered</T> : null}
+        {mastered ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Icon name="skill_mastered" size={22} fallback="✓" />
+            <T style={{ color: C.gold, fontWeight: "700" }}>Mastered</T>
+          </View>
+        ) : null}
       </Row>
       <T muted>{`Rank: ${current === null ? "none yet" : `${sk.ranks[current]} (${current + 1} of ${sk.ranks.length})`} · Mastery: ${sk.ranks[top]}`}</T>
       {sk.evidence ? <EvidenceView evidence={sk.evidence} /> : null}

@@ -1,0 +1,12 @@
+{
+  "name": "@cultivation/art-prep",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "export-icons": "node icons-scripts/export-icons.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

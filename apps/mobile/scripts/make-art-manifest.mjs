@@ -22,7 +22,7 @@ const images = join(app, "..", "..", "assets", "images");
 
 function namesIn(file, marker) {
   const src = readFileSync(file, "utf8");
-  return new Set([...src.slice(src.indexOf(marker), src.indexOf("] as const", src.indexOf(marker))).matchAll(/"([a-z_]+)"/g)].map((m) => m[1]));
+  return new Set([...src.slice(src.indexOf(marker), src.indexOf("] as const", src.indexOf(marker))).matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]));
 }
 
 function write({ label, dir, namesFile, marker, out, exportName, requirePrefix }) {
