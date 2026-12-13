@@ -1285,6 +1285,33 @@ describe("v1.x patch: timed tasks (ruling 225)", () => {
   });
 });
 
+describe("Dec 12 notes: the stressful flag (ruling 247)", () => {
+  const task = (stressful: boolean) => ev("MainTaskDefined", T0, { taskId: "s", name: "Call mom", difficulty: "easy", effort: "quick", stressful, schedule: { kind: "recurring", count: 1, per: "day" } });
+
+  it("turns on and off on an open task, counting each completion as flagged at that moment", () => {
+    let s = replay([created, interview(), task(false)]);
+    s = applyEvent(s, complete("s", T0 + H));
+    expect(s.main.stressfulConquered).toBe(0);
+    s = applyEvent(s, ev("MainStressfulSet", T0 + 2 * H, { taskId: "s", stressful: true }));
+    s = applyEvent(s, complete("s", T0 + DAY + H));
+    s = applyEvent(s, complete("s", T0 + 2 * DAY + H));
+    expect(s.main.stressfulConquered).toBe(2);
+    expect(s.main.tasks.s!.stressfulCompletions).toBe(2);
+    s = applyEvent(s, ev("MainStressfulSet", T0 + 2 * DAY + 2 * H, { taskId: "s", stressful: false }));
+    s = applyEvent(s, complete("s", T0 + 3 * DAY + H));
+    // Past completions never change; the unflagged one doesn't count.
+    expect(s.main.stressfulConquered).toBe(2);
+    expect(s.main.tasks.s!.stressfulChanges.map((c) => c.stressful)).toEqual([true, false]);
+    expect(code(() => applyEvent(s, ev("MainStressfulSet", T0 + 4 * DAY, { taskId: "s", stressful: false })))).toBe("stressful_unchanged");
+  });
+
+  it("refuses a task that isn't open", () => {
+    let s = replay([created, interview(), once("o", T0, T0 + DAY)]);
+    s = applyEvent(s, complete("o", T0 + H));
+    expect(code(() => applyEvent(s, ev("MainStressfulSet", T0 + 2 * H, { taskId: "o", stressful: true })))).toBe("task_not_open");
+  });
+});
+
 describe("Dec 12 notes: descriptions (ruling 246)", () => {
   const MIN = 60_000;
   const withQuest = () => replay([created, interview(), quest("q", T0, T0 + 10 * DAY, [["a", "mid", "session"], ["b", "mid", "session"]])]);

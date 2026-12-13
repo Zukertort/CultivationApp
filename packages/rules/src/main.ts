@@ -75,8 +75,12 @@ export interface MainTask {
   description: string | null;
   /** When a description was added later: editable until the edit window closes (ruling 246). */
   descriptionAddedAt: number | null;
-  /** "This task is stressful" (ruling 226): locked at creation, no reward change. */
+  /** "This task is stressful" (ruling 226): no reward change; turned on or off by MainStressfulSet (ruling 247). */
   stressful: boolean;
+  /** Completions made while the task was flagged stressful (ruling 247): past ones never change. */
+  stressfulCompletions: number;
+  /** When the flag was turned on or off after creation, for the narrative (ruling 247, Roadmap 8). */
+  stressfulChanges: { at: number; stressful: boolean }[];
   /** The notification time (ruling 225), or null. */
   time: TaskTime | null;
   /** Completions when the difficulty was last calibrated: one calibration per completion (ruling 222). */
@@ -524,6 +528,8 @@ function addTask(s: CultivatorState, e: TaskFields, schedule: TaskSchedule | nul
     description: e.description ?? null,
     descriptionAddedAt: null,
     stressful: e.stressful === true,
+    stressfulCompletions: 0,
+    stressfulChanges: [],
     time: e.time ? { ...e.time } : null,
     calibratedAfter: 0,
     dateMoves: [],
@@ -641,7 +647,10 @@ export function onTaskCompleted(s: CultivatorState, e: EventOf<"MainTaskComplete
 
   markActivity(m, "main", e.at);
   t.completions += 1;
-  if (t.stressful) m.stressfulConquered += 1;
+  if (t.stressful) {
+    m.stressfulConquered += 1;
+    t.stressfulCompletions += 1;
+  }
   cancelPostponed(m, t);
   const lineage = m.lineages[t.key]!;
   const day = localDay(e.at, s.tzOffsetMinutes);
@@ -1012,6 +1021,16 @@ export function onDescriptionEdited(s: CultivatorState, e: EventOf<"MainDescript
   if (until === null || e.at > until) violate("description_locked", `a description added later can be changed within ${rules.main.description.editMinutes} minutes of adding it`);
   item.description = e.description;
   if (e.description === null) item.descriptionAddedAt = null;
+}
+
+/** Turns the stressful flag on or off on an open task, free, from the next completion on (ruling 247). */
+export function onStressfulSet(s: CultivatorState, e: EventOf<"MainStressfulSet">, rules: RulesConfig): void {
+  const t = s.main.tasks[e.taskId];
+  if (!t) violate("unknown_task", `task ${e.taskId} does not exist`);
+  if (statusAt(s, t, e.at, rules) !== "open") violate("task_not_open", "the flag changes on an open task");
+  if (t.stressful === e.stressful) violate("stressful_unchanged", `the task is already ${e.stressful ? "" : "not "}marked stressful`);
+  t.stressful = e.stressful;
+  t.stressfulChanges.push({ at: e.at, stressful: e.stressful });
 }
 
 /** Corrections of locked descriptions still allowed in this journey (ruling 246). */

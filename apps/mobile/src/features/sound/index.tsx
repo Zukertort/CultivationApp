@@ -21,6 +21,7 @@ export const EVENT_SOUND: Partial<Record<GameEventType, SoundId>> = {
   MainDescriptionAdded: "tap",
   MainDescriptionEdited: "tap",
   MainDescriptionCorrected: "tap",
+  MainStressfulSet: "tap",
   MainQuestMemberAdded: "tap",
   MainQuestCancelled: "loss",
   BodyActivityLogged: "complete",

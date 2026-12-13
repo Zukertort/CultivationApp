@@ -27,7 +27,7 @@ import {
 import { DateField, clockText, daysLeft, effortLabel, endOfLocalDay } from "../../lib/fields";
 import { now as clockNow } from "../../lib/clock";
 import { useStore, type EventInput, type LogResult } from "../../lib/store";
-import { Button, C, Card, Field, Row, Segmented, Spot, T, relative, useSpotlight, when, words } from "../../lib/ui";
+import { Button, C, Card, Field, Row, Segmented, Spot, T, Toggle, relative, useSpotlight, when, words } from "../../lib/ui";
 import { DIFFICULTIES, EMPTY_DRAFT, TaskForm, TimeFields, WEEKDAYS, draftFields, type TaskDraft, type TimeDraft } from "./form";
 
 /** The System's word for a stressful task conquered, rotating (ruling 226). */
@@ -183,6 +183,28 @@ function DescriptionPanel({ item, id, name, description, editableUntil }: { item
   );
 }
 
+/**
+ * "This task is stressful", on or off at any time on an open task, free, from the next completion (ruling 247).
+ * Letting go of a task conquered while stressful at least 3 times earns the System's word.
+ */
+function StressfulToggle({ id, t }: { id: string; t: MainTask }) {
+  const act = useAct();
+  const victories = t.stressfulCompletions;
+  const released = !t.stressful ? null : victories >= RULES_V1.main.stressfulReleaseVictories ? `'${t.name}' no longer weighs on you, after ${victories} victories.` : null;
+  return (
+    <View style={{ gap: 6 }}>
+      <Toggle
+        label="This task is stressful"
+        on={t.stressful}
+        onChange={(on) =>
+          void act({ type: "MainStressfulSet", taskId: id, stressful: on }, on ? `${target("task", t.name)}: marked stressful from the next completion` : (released ?? `${target("task", t.name)}: no longer marked stressful`), id)
+        }
+      />
+      <T muted>Free, any time. It counts from the next completion; past ones keep the flag they had.</T>
+    </View>
+  );
+}
+
 function TimePanel({ id, t }: { id: string; t: MainTask }) {
   const act = useAct();
   const [draft, setDraft] = useState<TimeDraft>({
@@ -268,7 +290,8 @@ export function TaskRow({ id, t, member }: { id: string; t: MainTask; member?: b
             <TimePanel id={id} t={t} />
             {t.recurring ? <CalibratePanel id={id} t={t} /> : null}
             <DescriptionPanel item="task" id={id} name={t.name} description={t.description} editableUntil={descriptionEditableUntil(t, RULES_V1)} />
-            <T muted>The name, effort and stressful flag are locked.</T>
+            {st === "open" ? <StressfulToggle id={id} t={t} /> : null}
+            <T muted>The name and effort are locked.</T>
           </View>
         ) : null}
       </View>

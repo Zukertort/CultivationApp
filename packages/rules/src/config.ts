@@ -158,6 +158,8 @@ export interface MainRules {
    * can be replaced per journey (the one-time fix), each in the integrity log.
    */
   description: { editMinutes: number; corrections: number };
+  /** Unflagging a stressful task completed at least this many times while flagged says it no longer weighs on you (ruling 247). */
+  stressfulReleaseVictories: number;
   tax: {
     /** Main's tax for one idle day; a missed occurrence costs this x (period days / count). */
     main: { qi: number; gold: number };
@@ -656,6 +658,7 @@ export const RULES_V1: RulesConfig = Object.freeze({
     // SIM: tools/sim/src/datemove.ts (ruling 221).
     dateMove: { freeMinutes: 60, goldShare: 0.1, churn: { moves: 3, windowDays: 30 } },
     description: { editMinutes: 60, corrections: 1 },
+    stressfulReleaseVictories: 3,
     tax: {
       main: { qi: 5, gold: 5 },
       sideFraction: 0.2,
