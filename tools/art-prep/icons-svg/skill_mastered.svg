@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<defs>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="0.55" stop-color="#f2b92f"/><stop offset="1" stop-color="#c98612"/></linearGradient>
+<linearGradient id="bronze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c493"/><stop offset="0.55" stop-color="#c47a3c"/><stop offset="1" stop-color="#8a4b1c"/></linearGradient>
+<linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#c9d1dc"/><stop offset="1" stop-color="#8892a2"/></linearGradient>
+<linearGradient id="jade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8f0c6"/><stop offset="1" stop-color="#2e9e6a"/></linearGradient>
+<linearGradient id="crimson" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0605a"/><stop offset="1" stop-color="#9a2a26"/></linearGradient>
+</defs>
+<g stroke="#3a2508" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<polygon points="120.0,64.0 111.1,73.4 115.7,85.4 103.9,90.7 103.6,103.6 90.7,103.9 85.4,115.7 73.4,111.1 64.0,120.0 54.6,111.1 42.6,115.7 37.3,103.9 24.4,103.6 24.1,90.7 12.3,85.4 16.9,73.4 8.0,64.0 16.9,54.6 12.3,42.6 24.1,37.3 24.4,24.4 37.3,24.1 42.6,12.3 54.6,16.9 64.0,8.0 73.4,16.9 85.4,12.3 90.7,24.1 103.6,24.4 103.9,37.3 115.7,42.6 111.1,54.6" fill="url(#gold)"/>
+<circle cx="64" cy="64" r="34" fill="url(#jade)" stroke-width="4"/>
+<path d="M47 65 L59 77 L82 51" fill="none" stroke-width="13"/>
+<path d="M47 65 L59 77 L82 51" fill="none" stroke="#fff6c8" stroke-width="6"/>
+<path d="M24 46 A44 44 0 0 1 42 24" fill="none" stroke="#fff" stroke-width="5" stroke-opacity="0.7"/>
+</g></svg>

@@ -1,5 +1,5 @@
 /**
- * The 12 flat icons of the MVP image pass (rulings 213 and 214), 128 px PNGs
+ * The 12 flat icons of the MVP image pass (rulings 213 and 214) and the pose medals and mastered seal (248), 128 px PNGs
  * in the repository's assets/images/icons/ (SVG sources in
  * tools/art-prep/icons-svg/). Which exist is icons-manifest.ts, written by
  * `node apps/mobile/scripts/make-art-manifest.mjs`. <Icon> draws one, or its
@@ -21,6 +21,13 @@ export const ICON_NAMES = [
   "wearable_soul",
   "wearable_pet_keep",
   "wearable_pet_halo",
+  // Drawn in code (ruling 248): tools/art-prep/icons-scripts/.
+  "pose_1",
+  "pose_2",
+  "pose_3",
+  "pose_4",
+  "pose_5",
+  "skill_mastered",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
