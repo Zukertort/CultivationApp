@@ -7,7 +7,7 @@
  * word (226). The quest's own controls sit in its gold header ("Quest options"), apart
  * from its members' ("Task options"), and every panel and dialog names its target (246).
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import * as Crypto from "expo-crypto";
 import type { Difficulty, Period } from "@cultivation/schema";
@@ -426,16 +426,16 @@ export function DoneRecently({ onAgain }: { onAgain: (draft: Partial<TaskDraft>)
   const recent = Object.entries(state.main.tasks)
     .filter(([, t]) => !t.recurring && t.status === "completed" && t.completedAt !== null && now - t.completedAt < 7 * 24 * 3600_000)
     .sort(([, a], [, b]) => b.completedAt! - a.completedAt!);
-  const targetId = target?.id ?? null;
-  useEffect(() => {
-    if (targetId !== null && state.main.tasks[targetId]?.status === "completed") setShown(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target?.seq]);
-  const showing = shown;
+  // Once per spotlight, while rendering, so it can still be hidden again afterwards.
+  const [seen, setSeen] = useState<number | null>(null);
+  if (target && target.seq !== seen) {
+    setSeen(target.seq);
+    if (state.main.tasks[target.id]?.status === "completed") setShown(true);
+  }
   if (recent.length === 0) return null;
   return (
-    <Card title="Done this week" right={<Button label={showing ? "Hide" : `Show ${recent.length}`} kind="ghost" onPress={() => setShown(!showing)} />}>
-      {!showing ? null : recent.map(([id, t]) => (
+    <Card title="Done this week" right={<Button label={shown ? "Hide" : `Show ${recent.length}`} kind="ghost" onPress={() => setShown(!shown)} />}>
+      {!shown ? null : recent.map(([id, t]) => (
         <Spot key={id} id={id}>
           <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 8 }}>
             <T>{t.name}</T>

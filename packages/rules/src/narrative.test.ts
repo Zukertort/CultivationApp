@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OATH_TEXT, CLOSED_DOOR_OATH, GameEvent } from "@cultivation/schema";
-import { DAY, RuleViolation, applyEvent, periodKey, weekBounds, weekFromMonday, weekMonday } from "./index.js";
+import { DAY, RuleViolation, applyEvent, periodKey, unwrittenWeeks, weekBounds, weekFromMonday, weekMonday } from "./index.js";
 import { strictReplay as replay } from "./test-support.js";
 
 // Monday 2026-11-02 00:00 in Buenos Aires (UTC-3).
@@ -55,6 +55,18 @@ describe("the storyteller's inputs (rulings 261-266, 275)", () => {
     expect(code(() => applyEvent(s, chapter("2026-10-26", T0 + 7 * DAY)))).toBe("week_before_journey");
     expect(code(() => applyEvent(s, chapter("2026-11-03", T0 + 9 * DAY)))).toBe("not_a_week");
     expect(code(() => applyEvent(s, chapter("2026-11-02", T0 + 7 * DAY, ["ghost"])))).toBe("unknown_tribulation");
+  });
+
+  it("writes chapters in week order, however late (ruling 286)", () => {
+    const s = replay([created]);
+    const at = T0 + 22 * DAY;
+    expect(unwrittenWeeks(s, T0 + 2 * DAY)).toEqual([]);
+    expect(unwrittenWeeks(s, at)).toEqual(["2026-11-02", "2026-11-09", "2026-11-16"]);
+    expect(code(() => applyEvent(s, chapter("2026-11-16", at)))).toBe("earlier_week_unwritten");
+    const one = applyEvent(s, chapter("2026-11-02", at));
+    expect(code(() => applyEvent(one, chapter("2026-11-16", at)))).toBe("earlier_week_unwritten");
+    const all = applyEvent(applyEvent(one, chapter("2026-11-09", at)), chapter("2026-11-16", at));
+    expect(unwrittenWeeks(all, at)).toEqual([]);
   });
 
   it("only a vacation has a destination", () => {

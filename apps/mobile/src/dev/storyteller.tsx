@@ -11,12 +11,13 @@ import { Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { ChapterTone } from "@cultivation/schema";
 import { periodKey, weekMonday } from "@cultivation/rules";
-import { buildRequest, checkAnswer, privateTerms, weekPrompt } from "@cultivation/narrative";
+import { buildRequest, checkAnswer, isCpuLimit, privateTerms, weekPrompt } from "@cultivation/narrative";
 import { openChronicle } from "../lib/chronicle";
 import { now as clockNow } from "../lib/clock";
 import { useJourney } from "../lib/journey";
 import { useStore } from "../lib/store";
-import { Button, Card, Field, Note, Row, Segmented, T, Toggle, words } from "../lib/ui";
+import { Button, Card, Field, Note, Row, Segmented, T, Toggle, when, words } from "../lib/ui";
+import { noteCpuLimit, readCpuLimits } from "./loader";
 
 const KEYS = { url: "storyteller_url", token: "storyteller_token" } as const;
 
@@ -43,6 +44,11 @@ export function Storyteller() {
   const [shown, setShown] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [limits, setLimits] = useState<{ at: number; status: number }[]>([]);
+
+  useEffect(() => {
+    void readCpuLimits().then(setLimits, () => undefined);
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === "web") return;
@@ -88,6 +94,15 @@ export function Storyteller() {
       return `The week of ${weekMonday(week)}, a ${chronicle.source} log, for ${chronicle.dir}. Nothing was sent.`;
     });
 
+  /** The body, unless Cloudflare stopped the Worker for its CPU: that is noted, status only (ruling 287). */
+  const read = async (res: Response): Promise<string> => {
+    const body = await res.text();
+    if (!isCpuLimit(res.status, body)) return body;
+    await noteCpuLimit(res.status);
+    setLimits(await readCpuLimits());
+    throw new Error(`The server hit its CPU limit (${res.status}). Noted below; ask again.`);
+  };
+
   const ask = () =>
     run(async () => {
       const { request } = await build();
@@ -95,12 +110,14 @@ export function Storyteller() {
       if (!/^https:\/\//.test(base)) throw new Error("The server's address starts with https://");
       const headers = { authorization: `Bearer ${token.trim()}`, "content-type": "application/json" };
       const info = await fetch(`${base}/v1/provider`, { headers });
+      const about = await read(info);
       if (!info.ok) throw new Error(`The server answered ${info.status}.`);
-      const provider = (await info.json()) as { provider: string; model: string; testOnly: boolean };
+      const provider = JSON.parse(about) as { provider: string; model: string; testOnly: boolean };
       if (provider.testOnly && request.source !== "test") throw new Error(`Not sent: ${provider.provider} is for test data only and this is your real log.`);
       const res = await fetch(`${base}/v1/chapter`, { method: "POST", headers, body: JSON.stringify(request) });
-      const out = (await res.json()) as { answer?: string; error?: string };
-      if (!res.ok || out.answer === undefined) throw new Error(`The server answered ${res.status}${out.error ? `: ${out.error}` : ""}.`);
+      const body = await read(res);
+      if (!res.ok) throw new Error(`The server answered ${res.status}: ${body.slice(0, 200)}`);
+      const out = JSON.parse(body) as { answer: string };
       const checked = checkAnswer({ answer: out.answer, request, terms: privateTerms(events) });
       if (!checked.ok) throw new Error(`Refused by the phone's check: ${checked.problems.map((p) => `${p.code} (${p.detail})`).join("; ")}`);
       setShown(checked.chapter);
@@ -121,6 +138,7 @@ export function Storyteller() {
         <Button label={busy ? "Working…" : "Ask for the chapter"} onPress={() => void ask()} disabled={busy || !state.created || !url.trim() || !token.trim()} />
       </Row>
       <Note text={note?.text ?? null} error={note?.error} />
+      {limits.length ? <T muted>{`Server CPU limit hit ${limits.length} times, last ${when(limits.at(-1)!.at)} (${limits.at(-1)!.status}).`}</T> : null}
       {shown ? <T style={{ fontSize: 13, lineHeight: 19 }}>{shown}</T> : null}
     </Card>
   );
