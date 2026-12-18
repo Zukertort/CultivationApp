@@ -1,0 +1,257 @@
+{
+  "$comment": "Ruling 268. Each file is at <language>/<file> in this folder. Canonical: unlock.moment is 'vow' (the Oath of Truth, CultivatorCreated), 'breakthrough' (a real breakthrough into unlock.realm, never an override) or 'first_tribulation' (the first tribulation completed in unlock.realm). Fragments: realm is the theme that sets the price tier (default, to review); price is gold, null until set with the simulator in days of physical-practice income (ruling 159).",
+  "version": 1,
+  "languages": [
+    "en"
+  ],
+  "scriptures": [
+    {
+      "id": "the-vow",
+      "title": "The Vow",
+      "kind": "canonical",
+      "realm": "qi_condensation",
+      "file": "canonical/the-vow.md",
+      "unlock": {
+        "moment": "vow"
+      }
+    },
+    {
+      "id": "breaking-foundation",
+      "title": "Breaking Foundation",
+      "kind": "canonical",
+      "realm": "foundation_establishment",
+      "file": "canonical/breaking-foundation.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "foundation_establishment"
+      }
+    },
+    {
+      "id": "foundation-tribulation",
+      "title": "Foundation Tribulation",
+      "kind": "canonical",
+      "realm": "foundation_establishment",
+      "file": "canonical/foundation-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "foundation_establishment"
+      }
+    },
+    {
+      "id": "breaking-golden-core",
+      "title": "Breaking Golden Core",
+      "kind": "canonical",
+      "realm": "core_formation",
+      "file": "canonical/breaking-golden-core.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "core_formation"
+      }
+    },
+    {
+      "id": "golden-core-tribulation",
+      "title": "Golden Core Tribulation",
+      "kind": "canonical",
+      "realm": "core_formation",
+      "file": "canonical/golden-core-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "core_formation"
+      }
+    },
+    {
+      "id": "breaking-nascent-soul",
+      "title": "Breaking Nascent Soul",
+      "kind": "canonical",
+      "realm": "nascent_soul",
+      "file": "canonical/breaking-nascent-soul.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "nascent_soul"
+      }
+    },
+    {
+      "id": "nascent-soul-tribulation",
+      "title": "Nascent Soul Tribulation",
+      "kind": "canonical",
+      "realm": "nascent_soul",
+      "file": "canonical/nascent-soul-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "nascent_soul"
+      }
+    },
+    {
+      "id": "breaking-spirit-realm",
+      "title": "Breaking Spirit Realm",
+      "kind": "canonical",
+      "realm": "spirit_realm",
+      "file": "canonical/breaking-spirit-realm.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "spirit_realm"
+      }
+    },
+    {
+      "id": "spirit-realm-tribulation",
+      "title": "Spirit Realm Tribulation",
+      "kind": "canonical",
+      "realm": "spirit_realm",
+      "file": "canonical/spirit-realm-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "spirit_realm"
+      }
+    },
+    {
+      "id": "breaking-void-god",
+      "title": "Breaking Void God",
+      "kind": "canonical",
+      "realm": "void_god",
+      "file": "canonical/breaking-void-god.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "void_god"
+      }
+    },
+    {
+      "id": "void-god-tribulation",
+      "title": "Void God Tribulation",
+      "kind": "canonical",
+      "realm": "void_god",
+      "file": "canonical/void-god-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "void_god"
+      }
+    },
+    {
+      "id": "breaking-golden-god",
+      "title": "Breaking Golden God",
+      "kind": "canonical",
+      "realm": "golden_god",
+      "file": "canonical/breaking-golden-god.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "golden_god"
+      }
+    },
+    {
+      "id": "golden-god-tribulation",
+      "title": "Golden God Tribulation",
+      "kind": "canonical",
+      "realm": "golden_god",
+      "file": "canonical/golden-god-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "golden_god"
+      }
+    },
+    {
+      "id": "breaking-true-god",
+      "title": "Breaking True God",
+      "kind": "canonical",
+      "realm": "true_god",
+      "file": "canonical/breaking-true-god.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "true_god"
+      }
+    },
+    {
+      "id": "true-god-tribulation",
+      "title": "True God Tribulation",
+      "kind": "canonical",
+      "realm": "true_god",
+      "file": "canonical/true-god-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "true_god"
+      }
+    },
+    {
+      "id": "breaking-sovereign",
+      "title": "Breaking Sovereign",
+      "kind": "canonical",
+      "realm": "sovereign",
+      "file": "canonical/breaking-sovereign.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "sovereign"
+      }
+    },
+    {
+      "id": "sovereign-tribulation",
+      "title": "Sovereign Tribulation",
+      "kind": "canonical",
+      "realm": "sovereign",
+      "file": "canonical/sovereign-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "sovereign"
+      }
+    },
+    {
+      "id": "breaking-immortal",
+      "title": "Breaking Immortal",
+      "kind": "canonical",
+      "realm": "immortal",
+      "file": "canonical/breaking-immortal.md",
+      "unlock": {
+        "moment": "breakthrough",
+        "realm": "immortal"
+      }
+    },
+    {
+      "id": "immortal-tribulation",
+      "title": "Immortal Tribulation",
+      "kind": "canonical",
+      "realm": "immortal",
+      "file": "canonical/immortal-tribulation.md",
+      "unlock": {
+        "moment": "first_tribulation",
+        "realm": "immortal"
+      }
+    },
+    {
+      "id": "the-sovereign-who-ascended",
+      "title": "The Sovereign Who Ascended",
+      "kind": "fragment",
+      "realm": "sovereign",
+      "file": "fragments/the-sovereign-who-ascended.md",
+      "price": null
+    },
+    {
+      "id": "the-sovereign-who-burned-the-scriptures",
+      "title": "The Sovereign Who Burned the Scriptures",
+      "kind": "fragment",
+      "realm": "sovereign",
+      "file": "fragments/the-sovereign-who-burned-the-scriptures.md",
+      "price": null
+    },
+    {
+      "id": "the-nameless-immortal",
+      "title": "The Nameless Immortal",
+      "kind": "fragment",
+      "realm": "immortal",
+      "file": "fragments/the-nameless-immortal.md",
+      "price": null
+    },
+    {
+      "id": "the-first-oath",
+      "title": "The First Oath",
+      "kind": "fragment",
+      "realm": "qi_condensation",
+      "file": "fragments/the-first-oath.md",
+      "price": null
+    },
+    {
+      "id": "the-meeting-of-ten-thousand-paths",
+      "title": "The Meeting of Ten Thousand Paths",
+      "kind": "fragment",
+      "realm": "spirit_realm",
+      "file": "fragments/the-meeting-of-ten-thousand-paths.md",
+      "price": null
+    }
+  ]
+}
