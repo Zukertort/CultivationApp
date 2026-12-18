@@ -6,8 +6,11 @@
  * own small database (cultivation-dev.db), and every write below goes to
  * cultivation-scenario.db, guarded by assertScenarioDb.
  */
+import { Platform } from "react-native";
+import { Directory, Paths } from "expo-file-system";
 import { deleteDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
 import { RULES_V1, advanceTo, replay, type CultivatorState } from "@cultivation/rules";
+import { DEV_CHRONICLE_ROOT } from "@cultivation/narrative";
 import { findScenario } from "@cultivation/scenarios";
 import { lastEntry } from "../lib/breakthrough";
 import { DB_NAME, getMeta, getUserId, migrate, setMeta } from "../lib/db";
@@ -135,6 +138,11 @@ export async function loadScenario(id: string): Promise<LoadResult> {
     await deleteDatabaseAsync(SCENARIO_DB);
   } catch {
     // Not there yet, or the platform can't delete it: the tables are emptied below.
+  }
+  // A scenario's chapters go with it (ruling 276); the real chronicle has its own root.
+  if (Platform.OS !== "web") {
+    const chapters = new Directory(Paths.document, DEV_CHRONICLE_ROOT);
+    if (chapters.exists) chapters.delete();
   }
   return withScenarioDb(async (db) => {
     await db.execAsync("DELETE FROM events; DELETE FROM meta WHERE key <> 'userId'; DELETE FROM notification_log;");

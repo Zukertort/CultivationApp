@@ -98,18 +98,25 @@ export async function setMeta(db: SQLiteDatabase, key: string, value: string): P
   await db.runAsync("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value]);
 }
 
+/** The chronicle's identity (ruling 276): the only meta keys a new journey keeps. */
+export const CHRONICLE_META = { logId: "chronicle_log_id", journey: "chronicle_journey" } as const;
+
 /**
  * Deletes every row the cultivator owns in this database (events, device
  * flags with the user id, delivery measurements). secure_delete overwrites
  * the deleted content with zeros, so nothing is left to recover (VACUUM would
  * too, but it never returns in expo-sqlite's web worker). The tables stay;
- * the next open starts fresh with a new user id. Used by "Start a new
- * journey" (ruling 188).
+ * the next open starts fresh with a new user id. The chronicle's log id stays
+ * and its journey number goes up, so the old chapters stay closed books
+ * (ruling 276). Used by "Start a new journey" (ruling 188).
  */
 export async function wipeDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync("PRAGMA secure_delete = ON;");
   await db.withTransactionAsync(async () => {
-    await db.execAsync("DELETE FROM events; DELETE FROM meta; DELETE FROM notification_log;");
+    const { logId, journey } = CHRONICLE_META;
+    await db.runAsync("INSERT INTO meta (key, value) VALUES (?, '2') ON CONFLICT(key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)", [journey]);
+    await db.runAsync("DELETE FROM meta WHERE key NOT IN (?, ?)", [logId, journey]);
+    await db.execAsync("DELETE FROM events; DELETE FROM notification_log;");
     await db.execAsync("DELETE FROM sqlite_sequence WHERE name = 'events';");
   });
 }

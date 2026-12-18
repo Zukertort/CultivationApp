@@ -25,7 +25,7 @@ const platforms = arg > 0 ? [process.argv[arg + 1]] : ["web", "android"];
 
 /** Strings only dev code contains: the scenario database's name, a scenario title, the dev panel's heading, the admin override (ruling 84). */
 // The delivery check is dev-only too (ruling 232).
-const DEV_MARKERS = ["cultivation-scenario.db", "Dead avatar (repent cycler)", "Open the dev panel", "Admin: manual override", "Lock the phone after scheduling a test"];
+const DEV_MARKERS = ["cultivation-scenario.db", "Dead avatar (repent cycler)", "Open the dev panel", "Admin: manual override", "Lock the phone after scheduling a test", "Storyteller (test server)"];
 /**
  * Placeholder scriptures must not ship (ruling 278): every line of their
  * texts long enough to be unmistakable, cut to its longest plain-ASCII run

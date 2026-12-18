@@ -9,7 +9,7 @@ import { exportDebugBundle } from "../../lib/debug-bundle";
 import { useJourney } from "../../lib/journey";
 import { useStore } from "../../lib/store";
 import { Button, C, Card, Field, Note, T } from "../../lib/ui";
-import { NEW_JOURNEY_PHRASE, WHAT_IS_DELETED, wipeCultivator } from "./new-journey";
+import { NEW_JOURNEY_PHRASE, WHAT_IS_DELETED, WHAT_STAYS, wipeCultivator } from "./new-journey";
 
 function ExportButton({ label, onDone }: { label: string; onDone?: () => void }) {
   const { events, state } = useStore();
@@ -84,6 +84,7 @@ export function NewJourneyCard() {
           {WHAT_IS_DELETED.map((w) => (
             <T key={w}>{`• ${w}`}</T>
           ))}
+          <T muted>{WHAT_STAYS}</T>
           <T>Export the log first if you may want it later.</T>
           <ExportButton label="Export the log first" onDone={() => setExported(true)} />
           <Button label={exported ? "Continue" : "Continue without exporting"} kind="ghost" onPress={() => setStep("confirm")} />
