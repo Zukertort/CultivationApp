@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RECORD_MARK, buildRequest, checkAnswer, systemPrompt, weekPrompt, type ChapterRequest } from "@cultivation/narrative";
+import { RECORD_MARK, buildRequest, checkAnswer, systemPrompt, weekPrompt, ChapterRequest as RequestSchema, type ChapterRequest } from "@cultivation/narrative";
 import { periodKey } from "@cultivation/rules";
 import { SCENARIOS } from "@cultivation/scenarios";
 import { createApp, type Env } from "./app.js";
 import { loadBible } from "./bible.js";
 import { pickProvider } from "./llm.js";
+import { SAMPLE, warmUp } from "./warm.js";
 
 const raw = readFileSync(new URL("../../../assets/lore/lore-bible.md", import.meta.url), "utf8");
 const bible = loadBible(raw);
@@ -115,14 +116,18 @@ describe("nothing said is logged (ruling 279)", () => {
 });
 
 describe("the Workers free plan's CPU limit (10 ms a request)", () => {
+  it("warms up on a request the schema accepts", () => {
+    expect(RequestSchema.safeParse(SAMPLE).success).toBe(true);
+    expect(() => warmUp(raw)).not.toThrow();
+  });
+
   it("assembles a full prompt well inside it", async () => {
     const { text } = await bible;
     const body = JSON.stringify(request);
     const runs: number[] = [];
     for (let i = 0; i < 60; i++) {
       const t = performance.now();
-      const { ChapterRequest: schema } = await import("@cultivation/narrative");
-      JSON.stringify({ a: systemPrompt(text), b: weekPrompt(schema.parse(JSON.parse(body))) });
+      JSON.stringify({ a: systemPrompt(text), b: weekPrompt(RequestSchema.parse(JSON.parse(body))) });
       runs.push(performance.now() - t);
     }
     expect(runs.sort((a, b) => a - b)[30]!).toBeLessThan(5);
