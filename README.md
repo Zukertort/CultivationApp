@@ -13,7 +13,7 @@ repo implements.
 | `packages/scenarios` | Persona habits and dev scenarios, shared by the simulator and the app | Used by the simulator and dev builds |
 | `tools/sim` | Economy simulator that runs the real rules engine | Food, Soul, Main, tribulations, realms, classes, cadence, gear, shop, scaling and legendary reports |
 | `apps/mobile` | Expo app (iOS, Android, web) | Dogfooding screens; dev scenario loader in development builds |
-| `apps/server` | Hono API on Cloud Run + Postgres event store | Not started (Roadmap part 6) |
+| `apps/server` | Hono API on a free serverless tier; stores only the event log | Not started (Roadmap part 6a) |
 
 ## The two rules everything depends on
 
