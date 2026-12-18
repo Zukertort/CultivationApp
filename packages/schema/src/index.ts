@@ -757,6 +757,19 @@ export const BreakthroughRolled = z.object({
 
 // ---- Rest -------------------------------------------------------------------
 
+/** The Nine Marvels of the Mortal Lands (the lore bible; ruling 270), in the bible's order. */
+export const NineMarvel = z.enum([
+  "stairway_above_the_clouds",
+  "lake_of_ten_thousand_stars",
+  "tree_of_a_thousand_autumns",
+  "silent_city_of_white_jade",
+  "pavilion_of_a_thousand_melodies",
+  "sea_of_golden_sands",
+  "forest_of_ten_thousand_spirits",
+  "pavilion_of_unanswered_questions",
+  "temple_of_the_silent_bell",
+]);
+
 export const RestStarted = z.object({
   ...base,
   type: z.literal("RestStarted"),
@@ -765,6 +778,8 @@ export const RestStarted = z.object({
   until: epochMs,
   /** Closed-door rest only, required under the current rules (ruling 173). */
   oath: z.literal(CLOSED_DOOR_OATH).optional(),
+  /** Vacations only (ruling 270); with none, the storyteller picks one. */
+  destination: NineMarvel.optional(),
 });
 
 export const RestEnded = z.object({
@@ -833,6 +848,54 @@ export const ScriptureRead = z.object({
   ...base,
   type: z.literal("ScriptureRead"),
   scriptureId: id,
+});
+
+// ---- The storyteller (rulings 261-266, 275) -----------------------------------
+
+/** What the storyteller may read besides Main, which is always shared (ruling 265). Both start off. */
+export const StorytellerSharingSet = z.object({
+  ...base,
+  type: z.literal("StorytellerSharingSet"),
+  body: z.boolean(),
+  soul: z.boolean(),
+});
+
+/** The name the novel uses (ruling 266); null goes back to the name given at creation. */
+export const DaoNameSet = z.object({
+  ...base,
+  type: z.literal("DaoNameSet"),
+  name: z.string().trim().min(1).max(64).nullable(),
+});
+
+/** "Pick your desired avatar" (ruling 266): sets the narration's pronouns; "none" is told without any. */
+export const AvatarChoice = z.enum(["male", "female", "none"]);
+export const AvatarPicked = z.object({
+  ...base,
+  type: z.literal("AvatarPicked"),
+  avatar: AvatarChoice,
+});
+
+export const ChapterTone = z.enum(["pep_talk", "heroic", "mocking"]);
+
+/**
+ * A weekly chapter was generated and saved on the phone (rulings 261, 262,
+ * 275): metadata only, never its text or its continuity record.
+ */
+export const ChapterWritten = z.object({
+  ...base,
+  type: z.literal("ChapterWritten"),
+  /** The Monday of the local week it tells, YYYY-MM-DD. */
+  week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  tone: ChapterTone,
+  /** The cultivator's pick, or the stored roll when none was picked. */
+  toneFrom: z.enum(["picked", "rolled"]),
+  /** The events and tribulations the chapter tells. */
+  eventIds: z.array(id).max(2000),
+  tribulationIds: z.array(id).max(200),
+  /** The lore bible's content hash (SHA-256, hex). */
+  bibleHash: z.string().regex(/^[0-9a-f]{64}$/),
+  provider: z.string().min(1).max(40),
+  model: z.string().min(1).max(80),
 });
 
 /** Rolled on the server with `rouletteOutcome(u)` and stored here. */
@@ -918,6 +981,10 @@ export const GameEvent = z.discriminatedUnion("type", [
   PotionUsed,
   ScriptureBought,
   ScriptureRead,
+  StorytellerSharingSet,
+  DaoNameSet,
+  AvatarPicked,
+  ChapterWritten,
   CompanionPetted,
   DailyReminderSet,
   QuietHoursSet,
@@ -987,6 +1054,9 @@ export type ClaimEvidence = z.infer<typeof ClaimEvidence>;
 export type ClassId = z.infer<typeof ClassId>;
 export type ClassDrop = z.infer<typeof ClassDrop>;
 export type GearSlot = z.infer<typeof GearSlot>;
+export type NineMarvel = z.infer<typeof NineMarvel>;
+export type AvatarChoice = z.infer<typeof AvatarChoice>;
+export type ChapterTone = z.infer<typeof ChapterTone>;
 
 /** Validate untrusted input (sync payloads, local DB rows) into a typed event. */
 export function parseEvent(input: unknown): GameEvent {
