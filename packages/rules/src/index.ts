@@ -13,5 +13,6 @@ export * from "./gear.js";
 export * from "./gear-alerts.js";
 export * from "./shop.js";
 export * from "./scriptures.js";
+export * from "./narrative.js";
 export * from "./factor.js";
 export * from "./guidance.js";

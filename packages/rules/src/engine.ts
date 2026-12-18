@@ -51,6 +51,7 @@ import {
   type MainState,
 } from "./main.js";
 import { chargeVacation, onPotionBought } from "./shop.js";
+import { initialNarrative, onAvatarPicked, onChapterWritten, onDaoNameSet, onStorytellerSharingSet, type NarrativeState } from "./narrative.js";
 import { initialScriptures, onScriptureBought, onScriptureRead, syncScriptures, type ScripturesState } from "./scriptures.js";
 import { gearMidnight, grantLegendary, initialGear, legendarySlotOutcome, onGearBought, onGearEquipped, onGearRepaired, onGearSold, onGearUnequipped, syncGear, type GearState } from "./gear.js";
 import { initialClass, onClassChosen, onClassDropRolled, onWearableUsed, classCovers, type ClassState } from "./class.js";
@@ -194,6 +195,8 @@ export interface CultivatorState {
   gear: GearState;
   /** Scriptures unlocked, bought and read (rulings 268, 278); nothing in the game takes them back. */
   scriptures: ScripturesState;
+  /** What the storyteller may read and how it names the cultivator (rulings 262, 265, 266). */
+  narrative: NarrativeState;
   /** Things that should be impossible (e.g. a second set of wings); flagged, never silently fixed. */
   anomalies: { at: number; code: string; detail?: string }[];
 }
@@ -250,6 +253,7 @@ export function initialState(rules: RulesConfig = RULES_V1): CultivatorState {
     class: initialClass(),
     gear: initialGear(),
     scriptures: initialScriptures(),
+    narrative: initialNarrative(),
     anomalies: [],
   };
 }
@@ -453,6 +457,7 @@ type Handler<T extends GameEvent["type"]> = (s: CultivatorState, e: EventOf<T>, 
 const onCreated: Handler<"CultivatorCreated"> = (s, e) => {
   if (s.created) violate("already_created", "cultivator already exists");
   s.created = true;
+  s.narrative.startedAt = e.at;
   s.userId = e.userId;
   s.name = e.name;
   s.tzOffsetMinutes = e.tzOffsetMinutes;
@@ -602,6 +607,7 @@ const onRestStarted: Handler<"RestStarted"> = (s, e, rules) => {
   if (e.until <= e.at) violate("rest_ends_before_start", "rest must end after it starts");
   const days = Math.ceil((e.until - e.at) / DAY);
 
+  if (e.destination !== undefined && e.kind !== "vacation") violate("destination_not_vacation", "only a vacation has a destination");
   if (e.kind === "vacation") {
     const before = s.gold;
     chargeVacation(s, e.at, e.until, rules);
@@ -797,6 +803,10 @@ const handlers: { [T in GameEvent["type"]]: Handler<T> } = {
   PotionUsed: onPotionUsed,
   ScriptureBought: onScriptureBought,
   ScriptureRead: onScriptureRead,
+  StorytellerSharingSet: onStorytellerSharingSet,
+  DaoNameSet: onDaoNameSet,
+  AvatarPicked: onAvatarPicked,
+  ChapterWritten: onChapterWritten,
   HeartDemonCreated: (s, e, rules) => onDemonCreated(s.soul, e, rules),
   HeartDemonRenamed: (s, e, rules) => {
     onDemonRenamed(s.soul, e, rules);
