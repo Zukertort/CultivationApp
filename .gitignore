@@ -11,6 +11,7 @@ out/
 *.keystore
 !apps/mobile/android/app/debug.keystore
 keystore.properties
+.dev.vars
 
 # Art source zips: their contents are unpacked into tools/art-prep and assets/images (ruling 214)
 tools/art-prep/incoming/
