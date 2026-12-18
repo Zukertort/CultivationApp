@@ -29,7 +29,7 @@ Where code and a ruling disagree, the ruling wins: fix the code. Where code and 
   docs/design.md instead of stopping.
 - One report per session, at the end: what merged, the defaults taken, the
   phone test queue, and what is blocked on the designer.
-- Modularity: ruling 194 (schema ← rules ← app, sim and scenarios; rules
+- Modularity: ruling 194 (schema ← rules ← narrative, scenarios, app, server and tools; rules
   split by domain; app code by feature, features importing each other only
   through their index; an error boundary per tab screen; no refactoring for
   its own sake).
@@ -54,6 +54,7 @@ Where code and a ruling disagree, the ruling wins: fix the code. Where code and 
 
 - `packages/schema` — Zod event schemas and types
 - `packages/rules` — engine, config, tests
+- `packages/narrative` — the storyteller's privacy filter, continuity, request, prompt and answer check (pure; rulings 262-282). A new event type must be classified in `src/facts.ts`
 - `packages/scenarios` — persona habits and the dev scenarios, shared by the simulator and the app's dev build
 - `tools/sim` — economy simulator (writes CSV to `tools/sim/out/`, gitignored)
 - `apps/mobile` — Expo app: routes in `src/app`, feature code in `src/features/<feature>`, shared code in `src/lib`, dev-only code (scenario loader, admin) in `src/dev`, development builds only. Two build variants (`app.config.ts`, rulings 187, 190). Tab bar: Home, Tasks, Realm, Store, Settings; Trials, Body and Soul open from floating buttons (`src/lib/path-buttons.tsx`, ruling 210). The avatar draws through a renderer interface (`src/features/avatar`: stacked PNG images, rulings 213-214; the code placeholder when art is missing; Rive after the MVP); icons through `src/lib/icons.tsx`; sound is `src/lib/sound.tsx` plus the registry in `src/features/sound`
