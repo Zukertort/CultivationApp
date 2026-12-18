@@ -496,6 +496,8 @@ export interface RulesConfig {
     /** The daily reminder's local time until the cultivator sets one, in minutes after midnight (ruling 128). */
     defaultReminderMinutes: number;
   };
+  /** Scriptures (rulings 268, 278): each fragment's price in gold, the same in every realm. */
+  scriptures: { fragmentGold: Record<string, number> };
   /** The Cultivator Guidance box on Home (ruling 229): when each situation starts to show. */
   guidance: {
     /** An open tribulation due within this many hours. */
@@ -508,7 +510,7 @@ export interface RulesConfig {
 }
 
 export const RULES_V1: RulesConfig = Object.freeze({
-  version: "1.38.0",
+  version: "1.39.0",
   tiers: {
     turtle: { capacity: 30, weeklyLoss: 10, goldBonus: 0.01, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
     panda: { capacity: 800, weeklyLoss: 200, goldBonus: 0.1, coreQiBonus: 0, breakthroughLegendaryChance: 0 },
@@ -866,6 +868,17 @@ export const RULES_V1: RulesConfig = Object.freeze({
     careAtBp: 5000,
     riskHours: 72,
     legendaryCapDays: 365,
+  },
+  // PROVISIONAL, to review (sim): about 0.5, 1, 2 and 3 days of physical-practice income (ruling 159, 13.5-18.3 gold a
+  // day), by the fragment's theme realm: cheap, but some effort.
+  scriptures: {
+    fragmentGold: {
+      "the-first-oath": 8,
+      "the-meeting-of-ten-thousand-paths": 18,
+      "the-sovereign-who-ascended": 36,
+      "the-sovereign-who-burned-the-scriptures": 36,
+      "the-nameless-immortal": 54,
+    },
   },
   classes: {
     table: {

@@ -51,6 +51,7 @@ import {
   type MainState,
 } from "./main.js";
 import { chargeVacation, onPotionBought } from "./shop.js";
+import { initialScriptures, onScriptureBought, onScriptureRead, syncScriptures, type ScripturesState } from "./scriptures.js";
 import { gearMidnight, grantLegendary, initialGear, legendarySlotOutcome, onGearBought, onGearEquipped, onGearRepaired, onGearSold, onGearUnequipped, syncGear, type GearState } from "./gear.js";
 import { initialClass, onClassChosen, onClassDropRolled, onWearableUsed, classCovers, type ClassState } from "./class.js";
 import {
@@ -191,6 +192,8 @@ export interface CultivatorState {
   class: ClassState;
   /** Base gear: worn, stash, robes given (rulings 137-145). */
   gear: GearState;
+  /** Scriptures unlocked, bought and read (rulings 268, 278); nothing in the game takes them back. */
+  scriptures: ScripturesState;
   /** Things that should be impossible (e.g. a second set of wings); flagged, never silently fixed. */
   anomalies: { at: number; code: string; detail?: string }[];
 }
@@ -246,6 +249,7 @@ export function initialState(rules: RulesConfig = RULES_V1): CultivatorState {
     progress: initialProgress(),
     class: initialClass(),
     gear: initialGear(),
+    scriptures: initialScriptures(),
     anomalies: [],
   };
 }
@@ -791,6 +795,8 @@ const handlers: { [T in GameEvent["type"]]: Handler<T> } = {
   RouletteSpun: onRouletteSpun,
   PotionBought: onPotionBought,
   PotionUsed: onPotionUsed,
+  ScriptureBought: onScriptureBought,
+  ScriptureRead: onScriptureRead,
   HeartDemonCreated: (s, e, rules) => onDemonCreated(s.soul, e, rules),
   HeartDemonRenamed: (s, e, rules) => {
     onDemonRenamed(s.soul, e, rules);
@@ -916,6 +922,7 @@ function applyMut(s: CultivatorState, e: GameEvent, rules: RulesConfig): void {
   (handlers[e.type] as Handler<typeof e.type>)(s, e as never, rules);
   // Level-ups and breakthroughs are derived: whatever an event makes possible happens at once (ruling 74).
   advanceProgress(s, e.at, rules);
+  syncScriptures(s, e.at);
   // Free robes on entering a realm, and higher-realm gear off after a repent (rulings 138, 139).
   syncGear(s, e.at);
   clampWhileDead(s, dead);

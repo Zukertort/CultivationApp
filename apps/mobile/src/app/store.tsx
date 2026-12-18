@@ -3,7 +3,7 @@
  * tabs: the Shop (the current realm's gear, provisional prices until Roadmap
  * part 3) and the Stash (gear not worn: wear, repair or sell it; and potions,
  * drunk from here; class wearables, worn from here), plus Services: vacations, class change and extensions
- * (rulings 159-163). While dead no gear or potion is bought, sold or
+ * (rulings 159-163), and Scriptures (ruling 268). While dead no gear or potion is bought, sold or
  * repaired (ruling 150).
  */
 import { useEffect, useState, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import { GearWarnings, LEGENDARY_COLOR, durability, gearName, gearStats, isDead 
 import { now as clockNow } from "../lib/clock";
 import { Icon } from "../lib/icons";
 import { useStore, type EventInput } from "../lib/store";
+import { HAS_SCRIPTURES, ScripturesSection } from "../features/scriptures";
 import { WearablesSection } from "../features/wearables";
 import { OathPanel } from "../lib/oath";
 import { Amount, Button, C, Card, Chip, Field, Meter, Note, Row, Screen, Segmented, T, when, wholeNumber, words } from "../lib/ui";
@@ -29,7 +30,7 @@ const gold = (n: number) => `${Math.ceil(n)} gold`;
 export default function StoreScreen() {
   const { state, log, now: storeNow } = useStore();
   const now = Math.max(storeNow, clockNow());
-  const [tab, setTab] = useState<"shop" | "stash" | "services">("shop");
+  const [tab, setTab] = useState<"shop" | "stash" | "services" | "scriptures">("shop");
   const [vacationDays, setVacationDays] = useState("3");
   // Any realm's gear can be bought, kept in the stash until it can be worn (ruling 165).
   const [shopRealm, setShopRealm] = useState<GearRealm | null>(null);
@@ -94,6 +95,7 @@ export default function StoreScreen() {
           { value: "shop", label: "Shop" },
           { value: "stash", label: `Stash (${stash(state).length})` },
           { value: "services", label: "Services" },
+          ...(HAS_SCRIPTURES ? [{ value: "scriptures" as const, label: "Scriptures" }] : []),
         ]}
         onChange={setTab}
       />
@@ -147,6 +149,8 @@ export default function StoreScreen() {
         </Card>
       ) : tab === "services" ? (
         <Services days={vacationDays} setDays={setVacationDays} act={act} />
+      ) : tab === "scriptures" ? (
+        <ScripturesSection act={act} />
       ) : (
         <Card title="Stash">
           {stash(state).length === 0 ? <T muted>Empty.</T> : null}
