@@ -4,7 +4,8 @@
 //    simulator. Type-only imports are skipped: they are erased at compile
 //    time, so they can't cause an initialization-order bug (the rules
 //    domains import the CultivatorState type from the engine that calls them).
-// 2. Dependencies point one way: schema <- rules <- (scenarios, sim, app).
+// 2. Dependencies point one way: schema <- rules <- (narrative, scenarios, sim, app).
+//    Narrative's tests may also use the scenarios.
 // 3. In the app, features don't import each other's internals (only another
 //    feature's index), src/lib imports no feature and no dev code, and only
 //    src/dev and the root layout's __DEV__ require reach src/dev.
@@ -24,6 +25,7 @@ const TARGETS = [
   { name: "app", dir: join(app, "src"), ext: ["ts", "tsx"], tsConfig: join(app, "tsconfig.json") },
   { name: "schema", dir: join(root, "packages", "schema", "src"), ext: ["ts"] },
   { name: "rules", dir: join(root, "packages", "rules", "src"), ext: ["ts"] },
+  { name: "narrative", dir: join(root, "packages", "narrative", "src"), ext: ["ts"] },
   { name: "scenarios", dir: join(root, "packages", "scenarios", "src"), ext: ["ts"] },
   { name: "sim", dir: join(root, "tools", "sim", "src"), ext: ["ts"] },
 ];
@@ -58,12 +60,15 @@ function specifiers(file) {
 const ALLOWED = {
   schema: [],
   rules: ["@cultivation/schema"],
+  narrative: ["@cultivation/schema", "@cultivation/rules"],
   scenarios: ["@cultivation/schema", "@cultivation/rules"],
   sim: ["@cultivation/schema", "@cultivation/rules", "@cultivation/scenarios"],
 };
 for (const t of TARGETS.filter((x) => x.name in ALLOWED)) {
   for (const f of files(t.dir)) {
+    const testing = /\.test(-support)?\.ts$/.test(f);
     for (const s of specifiers(f)) {
+      if (testing && s === "@cultivation/scenarios") continue;
       if (s.startsWith("@cultivation/") && !ALLOWED[t.name].includes(s)) problems.push(`${t.name}: ${relative(root, f)} imports ${s}`);
     }
   }
