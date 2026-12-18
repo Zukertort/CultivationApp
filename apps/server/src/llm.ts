@@ -3,7 +3,7 @@
  * LLM_MODEL. A `testOnly` provider never receives a real log. The finalists
  * join with Roadmap 8's blind test, after their data policies are checked.
  */
-import { RECORD_MARK } from "@cultivation/narrative";
+import { RECORD_MARK, type FailureReason } from "@cultivation/narrative";
 
 export interface Prompt {
   /** The contract and the bible: the same for every chapter, so providers can cache it. */
@@ -29,15 +29,31 @@ export interface Provider {
   generate(prompt: Prompt, signal: AbortSignal): Promise<Generation>;
 }
 
-/** Why a generation failed, in words of our own: an upstream body could quote the prompt. */
+/** Why a generation failed, in words of our own: an upstream body could quote the prompt. `upstream` is a status or a short code, never text. */
 export class LlmError extends Error {
+  readonly upstream?: number | string;
   constructor(
-    readonly code: "llm_unconfigured" | "llm_rate_limited" | "llm_busy" | "llm_refused" | "llm_cut_short" | "llm_failed",
-    readonly upstream?: number | string,
+    readonly reason: FailureReason,
+    upstream?: number | string,
   ) {
-    super(code);
+    super(reason);
+    if (typeof upstream === "number" || (upstream !== undefined && /^[A-Z_]{1,40}$/.test(upstream))) this.upstream = upstream;
   }
 }
+
+/** An upstream HTTP status as a reason (ruling 290). */
+export function reasonOf(status: number): FailureReason {
+  if (status === 429) return "quota";
+  if (status === 408 || status === 504) return "timeout";
+  if (status === 404) return "bad_model";
+  return status >= 500 ? "upstream_busy" : "other";
+}
+
+const SAFETY = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "CONTENT_BLOCKED"]);
+const stopped = (code: string | undefined) => new LlmError(code !== undefined && SAFETY.has(code) ? "safety_block" : "other", code);
+
+/** A server without a usable provider: its setup, not the LLM. */
+export class UnconfiguredError extends Error {}
 
 export interface LlmEnv {
   LLM_PROVIDER?: string;
@@ -85,13 +101,13 @@ function gemini(model: string, key: string, fetcher: typeof fetch): Provider {
       });
       if (!res.ok) {
         await res.body?.cancel();
-        throw new LlmError(res.status === 429 ? "llm_rate_limited" : res.status === 503 ? "llm_busy" : "llm_failed", res.status);
+        throw new LlmError(reasonOf(res.status), res.status);
       }
       const out = (await res.json()) as GeminiAnswer;
       const c = out.candidates?.[0];
-      if (out.promptFeedback?.blockReason || !c) throw new LlmError("llm_refused", out.promptFeedback?.blockReason);
-      if (c.finishReason === "MAX_TOKENS") throw new LlmError("llm_cut_short");
-      if (c.finishReason !== "STOP") throw new LlmError("llm_refused", c.finishReason);
+      if (out.promptFeedback?.blockReason || !c) throw stopped(out.promptFeedback?.blockReason);
+      // MAX_TOKENS too: a chapter cut short is no chapter.
+      if (c.finishReason !== "STOP") throw stopped(c.finishReason);
       const text = (c.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
       const u = out.usageMetadata ?? {};
       return { text, usage: { input: u.promptTokenCount ?? 0, cached: u.cachedContentTokenCount ?? 0, output: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) } };
@@ -102,5 +118,5 @@ function gemini(model: string, key: string, fetcher: typeof fetch): Provider {
 export function pickProvider(env: LlmEnv, fetcher: typeof fetch = fetch): Provider {
   if (env.LLM_PROVIDER === "fake") return fake(env.LLM_MODEL ?? "fake");
   if (env.LLM_PROVIDER === "gemini" && env.GEMINI_API_KEY) return gemini(env.LLM_MODEL ?? "gemini-3.8-flash", env.GEMINI_API_KEY, (...a) => fetcher(...a));
-  throw new LlmError("llm_unconfigured");
+  throw new UnconfiguredError();
 }

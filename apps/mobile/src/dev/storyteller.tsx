@@ -11,7 +11,7 @@ import { Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { ChapterTone } from "@cultivation/schema";
 import { periodKey, weekMonday } from "@cultivation/rules";
-import { buildRequest, checkAnswer, isCpuLimit, privateTerms, weekPrompt } from "@cultivation/narrative";
+import { buildRequest, checkAnswer, privateTerms, serverFailure, weekPrompt } from "@cultivation/narrative";
 import { openChronicle } from "../lib/chronicle";
 import { now as clockNow } from "../lib/clock";
 import { useJourney } from "../lib/journey";
@@ -94,13 +94,16 @@ export function Storyteller() {
       return `The week of ${weekMonday(week)}, a ${chronicle.source} log, for ${chronicle.dir}. Nothing was sent.`;
     });
 
-  /** The body, unless Cloudflare stopped the Worker for its CPU: that is noted, status only (ruling 287). */
+  /** The body, or why there is none (ruling 290); the Worker's CPU limit is noted, status only (ruling 287). */
   const read = async (res: Response): Promise<string> => {
     const body = await res.text();
-    if (!isCpuLimit(res.status, body)) return body;
-    await noteCpuLimit(res.status);
-    setLimits(await readCpuLimits());
-    throw new Error(`The server hit its CPU limit (${res.status}). Noted below; ask again.`);
+    if (res.ok) return body;
+    const f = serverFailure(res.status, body);
+    if (f.kind === "cpu_limit") {
+      await noteCpuLimit(res.status);
+      setLimits(await readCpuLimits());
+    }
+    throw new Error(`No chapter: ${f.text}.${f.retry ? " It may pass: ask again in a minute." : ""}`);
   };
 
   const ask = () =>
@@ -111,12 +114,10 @@ export function Storyteller() {
       const headers = { authorization: `Bearer ${token.trim()}`, "content-type": "application/json" };
       const info = await fetch(`${base}/v1/provider`, { headers });
       const about = await read(info);
-      if (!info.ok) throw new Error(`The server answered ${info.status}.`);
       const provider = JSON.parse(about) as { provider: string; model: string; testOnly: boolean };
       if (provider.testOnly && request.source !== "test") throw new Error(`Not sent: ${provider.provider} is for test data only and this is your real log.`);
       const res = await fetch(`${base}/v1/chapter`, { method: "POST", headers, body: JSON.stringify(request) });
       const body = await read(res);
-      if (!res.ok) throw new Error(`The server answered ${res.status}: ${body.slice(0, 200)}`);
       const out = JSON.parse(body) as { answer: string };
       const checked = checkAnswer({ answer: out.answer, request, terms: privateTerms(events) });
       if (!checked.ok) throw new Error(`Refused by the phone's check: ${checked.problems.map((p) => `${p.code} (${p.detail})`).join("; ")}`);

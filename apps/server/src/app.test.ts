@@ -77,13 +77,24 @@ describe("Gemini", () => {
     expect(sent.systemInstruction.parts[0]!.text).toContain(RECORD_MARK);
   });
 
-  it("turns upstream trouble into codes of its own", async () => {
-    const status = async (f: ReturnType<typeof answering>) => (await post(appWith(f), request, e)).status;
-    expect(await status(answering(429, {}))).toBe(429);
-    expect(await status(answering(503, {}))).toBe(503);
-    expect(await status(answering(500, {}))).toBe(502);
-    expect(await status(answering(200, { promptFeedback: { blockReason: "SAFETY" } }))).toBe(502);
-    expect(await status(answering(200, { candidates: [{ finishReason: "MAX_TOKENS" }] }))).toBe(502);
+  it("turns upstream trouble into reasons of its own (ruling 290)", async () => {
+    const why = async (f: ReturnType<typeof answering>) => {
+      const res = await post(appWith(f), request, e);
+      return [res.status, await res.json()];
+    };
+    const failed = (reason: string, upstream?: number | string) => ({ error: "llm_failed", reason, ...(upstream === undefined ? {} : { upstream }) });
+    expect(await why(answering(429, {}))).toEqual([429, failed("quota", 429)]);
+    expect(await why(answering(503, {}))).toEqual([503, failed("upstream_busy", 503)]);
+    expect(await why(answering(500, {}))).toEqual([503, failed("upstream_busy", 500)]);
+    expect(await why(answering(504, {}))).toEqual([504, failed("timeout", 504)]);
+    expect(await why(answering(404, {}))).toEqual([502, failed("bad_model", 404)]);
+    expect(await why(answering(403, {}))).toEqual([502, failed("other", 403)]);
+    expect(await why(answering(200, { promptFeedback: { blockReason: "SAFETY" } }))).toEqual([502, failed("safety_block", "SAFETY")]);
+    expect(await why(answering(200, { candidates: [{ finishReason: "MAX_TOKENS" }] }))).toEqual([502, failed("other", "MAX_TOKENS")]);
+    // A code that isn't a code never travels on.
+    expect(await why(answering(200, { candidates: [{ finishReason: "some words" }] }))).toEqual([502, failed("other")]);
+    const slow = vi.fn(async () => Promise.reject(new DOMException("x", "TimeoutError")));
+    expect(await why(slow as unknown as ReturnType<typeof answering>)).toEqual([504, failed("timeout")]);
   });
 });
 
@@ -110,7 +121,7 @@ describe("nothing said is logged (ruling 279)", () => {
     expect(out).toHaveLength(1);
     const line = JSON.parse(out[0]!) as Record<string, unknown>;
     expect(line.route).toBe("chapter");
-    for (const k of Object.keys(line)) expect(["route", "status", "ms", "error", "upstream", "provider", "model", "usage"]).toContain(k);
+    for (const k of Object.keys(line)) expect(["route", "status", "ms", "error", "reason", "upstream", "provider", "model", "usage"]).toContain(k);
     for (const secret of [SENT, GOT, TOKEN, KEY]) expect(out.join()).not.toContain(secret);
   });
 });
