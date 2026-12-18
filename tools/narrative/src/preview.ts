@@ -19,7 +19,7 @@ import { parseArgs } from "node:util";
 import { ChapterTone, parseEvent, type GameEvent } from "@cultivation/schema";
 import { periodKey, weekFromMonday } from "@cultivation/rules";
 import { SCENARIOS } from "@cultivation/scenarios";
-import { ChapterRecord, buildRequest, chapterFiles, checkAnswer, isCpuLimit, logSource, privateTerms, systemPrompt, weekPrompt } from "@cultivation/narrative";
+import { ChapterRecord, buildRequest, chapterFiles, checkAnswer, isCpuLimit, logSource, privateTerms, serverFailure, systemPrompt, weekPrompt } from "@cultivation/narrative";
 
 function fail(message: string): never {
   console.error(message);
@@ -81,10 +81,11 @@ if (o.send) {
   const base = o.send.replace(/\/+$/, "");
   const token = process.env.SERVER_TOKEN ?? fail("SERVER_TOKEN isn't set (apps/server/.dev.vars).");
   const headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
-  /** The body, unless Cloudflare stopped the Worker for its CPU: that goes in a log, status only (ruling 287). */
+  /** The body, or why there is none (ruling 290). The Worker's CPU limit goes in a log, status only (ruling 287). */
   const read = async (res: Response): Promise<string> => {
     const body = await res.text();
-    if (!isCpuLimit(res.status, body)) return body;
+    if (res.ok) return body;
+    if (!isCpuLimit(res.status, body)) return fail(`No chapter: ${serverFailure(res.status, body).text}.`);
     const out = new URL("../out/", import.meta.url);
     mkdirSync(out, { recursive: true });
     appendFileSync(new URL("cpu-limit.log", out), `${new Date().toISOString()} ${res.status}\n`);
@@ -92,14 +93,12 @@ if (o.send) {
   };
   const info = await fetch(`${base}/v1/provider`, { headers });
   const about = await read(info);
-  if (!info.ok) fail(`The server answered ${info.status}.`);
   const p = JSON.parse(about) as { provider: string; model: string; testOnly: boolean };
   if (p.testOnly && source !== "test") fail(`Not sent: ${p.provider} is test-only and this is a real log.`);
   console.log(`Asking ${p.provider} (${p.model})...\n`);
   const start = Date.now();
   const res = await fetch(`${base}/v1/chapter`, { method: "POST", headers, body: JSON.stringify(request) });
   const body = await read(res);
-  if (!res.ok) fail(`The server answered ${res.status}: ${body.slice(0, 200)}`);
   const out = JSON.parse(body) as { answer: string; usage: object };
   const checked = checkAnswer({ answer: out.answer, request, terms: privateTerms(events) });
   console.log(checked.ok ? `${checked.chapter}\n\n${JSON.stringify(checked.record, null, 1)}` : out.answer);

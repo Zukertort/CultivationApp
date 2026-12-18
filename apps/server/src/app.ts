@@ -5,9 +5,9 @@
  * only what `Line` names; no body, header or upstream text ever goes in.
  */
 import { Hono } from "hono";
-import { ChapterRequest, systemPrompt, weekPrompt } from "@cultivation/narrative";
+import { ChapterRequest, systemPrompt, weekPrompt, type FailureReason } from "@cultivation/narrative";
 import type { Bible } from "./bible.js";
-import { LlmError, pickProvider, type LlmEnv, type Provider, type Usage } from "./llm.js";
+import { LlmError, UnconfiguredError, pickProvider, type LlmEnv, type Provider, type Usage } from "./llm.js";
 
 export interface Env extends LlmEnv {
   SERVER_TOKEN?: string;
@@ -18,6 +18,7 @@ interface Line {
   status: number;
   ms: number;
   error?: string;
+  reason?: FailureReason;
   upstream?: number | string;
   provider?: string;
   model?: string;
@@ -105,15 +106,16 @@ export function createApp({ bible, log = console.log, provider = pickProvider }:
   app.notFound((c) => c.json({ error: "not_found" }, 404));
 
   app.onError((err, c) => {
-    // Never the message: it could quote a body. The code is ours.
-    const known = err instanceof LlmError;
-    const code = known ? err.code : err.name === "TimeoutError" ? "llm_timeout" : "internal";
-    const line = c.get("line");
-    if (line) {
-      line.error = code;
-      if (known && err.upstream !== undefined) line.upstream = err.upstream;
+    // Never the message: it could quote a body. The reason is ours (ruling 290).
+    const line: Partial<Line> = c.get("line") ?? {};
+    const failure = err instanceof LlmError ? err : err.name === "TimeoutError" ? new LlmError("timeout") : null;
+    if (!failure) {
+      line.error = err instanceof UnconfiguredError ? "llm_unconfigured" : "internal";
+      return c.json({ error: line.error }, 500);
     }
-    return c.json({ error: code }, code === "llm_rate_limited" ? 429 : code === "llm_busy" ? 503 : code === "internal" || code === "llm_unconfigured" ? 500 : 502);
+    const { reason, upstream } = failure;
+    Object.assign(line, { error: "llm_failed", reason, ...(upstream === undefined ? {} : { upstream }) });
+    return c.json({ error: "llm_failed", reason, ...(upstream === undefined ? {} : { upstream }) }, reason === "quota" ? 429 : reason === "upstream_busy" ? 503 : reason === "timeout" ? 504 : 502);
   });
 
   return app;
