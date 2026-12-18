@@ -1,0 +1,21 @@
+{
+  "name": "@cultivation/narrative-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "tsx --env-file-if-exists=../../apps/server/.dev.vars src/preview.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cultivation/narrative": "workspace:*",
+    "@cultivation/rules": "workspace:*",
+    "@cultivation/scenarios": "workspace:*",
+    "@cultivation/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0"
+  }
+}

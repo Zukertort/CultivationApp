@@ -1,0 +1,120 @@
+/**
+ * The server (rulings 262, 274, 275, 279): takes a filtered chapter request,
+ * adds the storyteller's contract and the bible, calls the LLM and hands the
+ * answer back. It stores nothing. Its log is one line per request holding
+ * only what `Line` names; no body, header or upstream text ever goes in.
+ */
+import { Hono } from "hono";
+import { ChapterRequest, systemPrompt, weekPrompt } from "@cultivation/narrative";
+import type { Bible } from "./bible.js";
+import { LlmError, pickProvider, type LlmEnv, type Provider, type Usage } from "./llm.js";
+
+export interface Env extends LlmEnv {
+  SERVER_TOKEN?: string;
+}
+
+interface Line {
+  route: "health" | "provider" | "chapter" | "other";
+  status: number;
+  ms: number;
+  error?: string;
+  upstream?: number | string;
+  provider?: string;
+  model?: string;
+  usage?: Usage;
+}
+
+export interface Deps {
+  bible: () => Promise<Bible>;
+  log?: (line: string) => void;
+  provider?: (env: Env) => Provider;
+}
+
+const MAX_BODY = 2_000_000;
+const LLM_TIMEOUT_MS = 240_000;
+
+/** Equal-time comparison: both sides are hashed first, so neither length nor content shows. */
+async function sameToken(a: string, b: string): Promise<boolean> {
+  const hash = async (x: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(x)));
+  const [x, y] = await Promise.all([hash(a), hash(b)]);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i]! ^ y[i]!;
+  return diff === 0;
+}
+
+type Vars = { Bindings: Env; Variables: { line: Partial<Line> } };
+
+export function createApp({ bible, log = console.log, provider = pickProvider }: Deps) {
+  const app = new Hono<Vars>();
+
+  app.use(async (c, next) => {
+    const start = Date.now();
+    c.set("line", {});
+    await next();
+    const path = new URL(c.req.url).pathname;
+    const route = path === "/health" ? "health" : path === "/v1/chapter" ? "chapter" : path === "/v1/provider" ? "provider" : "other";
+    log(JSON.stringify({ route, status: c.res.status, ms: Date.now() - start, ...c.get("line") } satisfies Line));
+  });
+
+  app.use("/v1/*", async (c, next) => {
+    const given = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "")?.[1];
+    if (!c.env.SERVER_TOKEN || !given || !(await sameToken(given, c.env.SERVER_TOKEN))) {
+      c.get("line").error = "unauthorized";
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    return next();
+  });
+
+  app.get("/health", (c) => c.json({ ok: true }));
+
+  /** What a client checks before sending anything: which provider answers, and whether it takes real logs. */
+  app.get("/v1/provider", async (c) => {
+    const p = provider(c.env);
+    return c.json({ provider: p.id, model: p.model, testOnly: p.testOnly, bibleHash: (await bible()).hash });
+  });
+
+  app.post("/v1/chapter", async (c) => {
+    const line = c.get("line");
+    const refuse = (error: string, status: 400 | 403 | 413) => {
+      line.error = error;
+      return c.json({ error }, status);
+    };
+    if (Number(c.req.header("content-length") ?? 0) > MAX_BODY) return refuse("too_large", 413);
+    const body = await c.req.text();
+    if (body.length > MAX_BODY) return refuse("too_large", 413);
+    let json: unknown;
+    try {
+      json = JSON.parse(body);
+    } catch {
+      return refuse("bad_request", 400);
+    }
+    const parsed = ChapterRequest.safeParse(json);
+    if (!parsed.success) return refuse("bad_request", 400);
+
+    const llm = provider(c.env);
+    line.provider = llm.id;
+    line.model = llm.model;
+    if (llm.testOnly && parsed.data.source !== "test") return refuse("real_log_on_test_provider", 403);
+
+    const lore = await bible();
+    const { text, usage } = await llm.generate({ system: systemPrompt(lore.text), user: weekPrompt(parsed.data) }, AbortSignal.timeout(LLM_TIMEOUT_MS));
+    line.usage = usage;
+    return c.json({ answer: text, bibleHash: lore.hash, provider: llm.id, model: llm.model, usage });
+  });
+
+  app.notFound((c) => c.json({ error: "not_found" }, 404));
+
+  app.onError((err, c) => {
+    // Never the message: it could quote a body. The code is ours.
+    const known = err instanceof LlmError;
+    const code = known ? err.code : err.name === "TimeoutError" ? "llm_timeout" : "internal";
+    const line = c.get("line");
+    if (line) {
+      line.error = code;
+      if (known && err.upstream !== undefined) line.upstream = err.upstream;
+    }
+    return c.json({ error: code }, code === "llm_rate_limited" ? 429 : code === "llm_busy" ? 503 : code === "internal" || code === "llm_unconfigured" ? 500 : 502);
+  });
+
+  return app;
+}

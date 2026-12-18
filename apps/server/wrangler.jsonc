@@ -1,0 +1,14 @@
+// The test Worker (ruling 274). Its secrets (GEMINI_API_KEY, SERVER_TOKEN) are set with
+// `wrangler secret bulk`, never written here (ruling 280).
+{
+  "name": "cultivation-test",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  "preview_urls": false,
+  // Cloudflare's own request logs stay off: the server writes one line per request and nothing else.
+  "observability": { "enabled": false },
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "vars": { "LLM_PROVIDER": "gemini", "LLM_MODEL": "gemini-3.8-flash" }
+}

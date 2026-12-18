@@ -4,8 +4,8 @@
 //    simulator. Type-only imports are skipped: they are erased at compile
 //    time, so they can't cause an initialization-order bug (the rules
 //    domains import the CultivatorState type from the engine that calls them).
-// 2. Dependencies point one way: schema <- rules <- (narrative, scenarios, sim, app).
-//    Narrative's tests may also use the scenarios.
+// 2. Dependencies point one way: schema <- rules <- (narrative, scenarios) <- (app, server, tools).
+//    Tests may also use the scenarios.
 // 3. In the app, features don't import each other's internals (only another
 //    feature's index), src/lib imports no feature and no dev code, and only
 //    src/dev and the root layout's __DEV__ require reach src/dev.
@@ -27,6 +27,8 @@ const TARGETS = [
   { name: "rules", dir: join(root, "packages", "rules", "src"), ext: ["ts"] },
   { name: "narrative", dir: join(root, "packages", "narrative", "src"), ext: ["ts"] },
   { name: "scenarios", dir: join(root, "packages", "scenarios", "src"), ext: ["ts"] },
+  { name: "server", dir: join(root, "apps", "server", "src"), ext: ["ts"] },
+  { name: "narrative-tools", dir: join(root, "tools", "narrative", "src"), ext: ["ts"] },
   { name: "sim", dir: join(root, "tools", "sim", "src"), ext: ["ts"] },
 ];
 
@@ -62,6 +64,8 @@ const ALLOWED = {
   rules: ["@cultivation/schema"],
   narrative: ["@cultivation/schema", "@cultivation/rules"],
   scenarios: ["@cultivation/schema", "@cultivation/rules"],
+  server: ["@cultivation/schema", "@cultivation/rules", "@cultivation/narrative"],
+  "narrative-tools": ["@cultivation/schema", "@cultivation/rules", "@cultivation/scenarios", "@cultivation/narrative"],
   sim: ["@cultivation/schema", "@cultivation/rules", "@cultivation/scenarios"],
 };
 for (const t of TARGETS.filter((x) => x.name in ALLOWED)) {

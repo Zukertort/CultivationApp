@@ -12,6 +12,7 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "sim": "pnpm --filter @cultivation/sim start",
+    "narrative": "pnpm --filter @cultivation/narrative-tools",
     "sim:ascent": "pnpm --filter @cultivation/sim ascent",
     "sim:qi-pace": "pnpm --filter @cultivation/sim qi-pace"
   },
