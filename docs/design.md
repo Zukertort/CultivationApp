@@ -521,7 +521,7 @@ The MVP is the playable game (ruling 185): every realm through Immortal, the min
 
 **After the MVP** (ruling 218): Roadmap 6a (the Hono server, the LLM provider interface, the privacy filter, the Soul opt-in), then 8 (narrative), 7 (claim review, through the advisor interface, ruling 184), 6b (the server takes over the rolls), sync and accounts, then social. The v1.x patch (rulings 217-235) comes first.
 
-**v2** (the designer, Dec 18): Roadmap 6a, narrative-first: the Hono server, the LLM provider interface (a config switch, ruling 273), the privacy filter (rulings 262, 265) and chapter request assembly (the bible, the permitted logs, the continuity records, the unlocked scriptures and the tone). Then 8 (chapter generation and storage, the Journal, continuity records, the Scriptures section), then 7 (claim review), then 6b (server rolls). Each part's plan is reviewed before it is built.
+**v2** (the designer, Dec 18): Roadmap 6a, narrative-first: the Hono server, the LLM provider interface (a config switch, ruling 273), the privacy filter (rulings 262, 265) and chapter request assembly (the bible, the permitted logs, the continuity records, the unlocked scriptures and the tone). *(6a is built: rulings 275-284, with the scriptures; its phone checks are in the queue below. Next: the plan for 8.)* Then 8 (chapter generation and storage, the Journal, continuity records, the Scriptures section), then 7 (claim review), then 6b (server rolls). Each part's plan is reviewed before it is built.
 
 ### Phone test queue
 
