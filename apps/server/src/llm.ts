@@ -45,16 +45,17 @@ export interface LlmEnv {
   GEMINI_API_KEY?: string;
 }
 
-/** Answers without calling anyone: local work and tests. */
+/** Answers without calling anyone: local work, tests and CPU measurements (it encodes the prompt as a real call would). */
 function fake(model: string): Provider {
   return {
     id: "fake",
     model,
     testOnly: true,
     async generate({ system, user }) {
+      const bytes = new TextEncoder().encode(JSON.stringify({ system, user })).length;
       const prose = "The lamps of the courtyard were still burning when the cultivator set the brush down and listened to the rain. ".repeat(6);
       const record = { characters: [], facts: [{ text: "It rained on the courtyard.", paths: ["main"], refs: [] }], tells: [] };
-      return { text: `# A Quiet Week\n\n${prose}\n\n${RECORD_MARK}\n${JSON.stringify(record)}`, usage: { input: Math.ceil((system.length + user.length) / 4), cached: 0, output: 200 } };
+      return { text: `# A Quiet Week\n\n${prose}\n\n${RECORD_MARK}\n${JSON.stringify(record)}`, usage: { input: Math.ceil(bytes / 4), cached: 0, output: 200 } };
     },
   };
 }
