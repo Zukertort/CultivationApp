@@ -238,6 +238,9 @@ export const Period = z.enum(["day", "week", "month", "year"]);
 /** Most completions a recurring task can ask for in a period (at most 2 a day). */
 export const MAX_PER_PERIOD = { day: 2, week: 14, month: 62, year: 732 } as const;
 
+/** 1 = Monday to 7 = Sunday. */
+const isoWeekday = z.number().int().min(1).max(7);
+
 const OnceSchedule = z.object({
   kind: z.literal("once"),
   deadline: epochMs,
@@ -251,8 +254,11 @@ const RecurringSchedule = z
     per: Period,
     /** Optional end date; after it the task counts as archived. */
     endsAt: epochMs.optional(),
+    /** A weekly task's day (ISO, 1 = Monday), Monday when left out (ruling 291): scheduling only, changed by MainTaskWeekdaySet. */
+    weekday: isoWeekday.optional(),
   })
   .superRefine((s, ctx) => {
+    if (s.weekday !== undefined && s.per !== "week") ctx.addIssue({ code: z.ZodIssueCode.custom, message: "only a weekly task has a weekday" });
     if (s.count > MAX_PER_PERIOD[s.per]) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: `at most ${MAX_PER_PERIOD[s.per]} per ${s.per}` });
     }
@@ -267,14 +273,15 @@ const localMinutes = z.number().int().min(0).max(1439);
 /**
  * A task's notification time (ruling 225): only a notification, never a
  * deadline. A one-time task is notified on its deadline's date; a daily task
- * every day; a weekly one on `weekday` (ISO, 1 = Monday) and a monthly one on
- * `monthDay` (the month's last day when shorter), none without them.
+ * every day; a weekly one on its day (ruling 291) and a monthly one on
+ * `monthDay` (the month's last day when shorter), none without it. `weekday`
+ * is how events before ruling 291 set the weekly task's day; it still does.
  * `ignoreQuiet` (ruling 243): notify at the exact time even inside quiet
  * hours, an exception for this task only.
  */
 export const TaskTime = z.object({
   minutes: localMinutes,
-  weekday: z.number().int().min(1).max(7).optional(),
+  weekday: isoWeekday.optional(),
   monthDay: z.number().int().min(1).max(31).optional(),
   ignoreQuiet: z.boolean().optional(),
 });
@@ -418,6 +425,14 @@ export const MainTaskTimeSet = z.object({
   type: z.literal("MainTaskTimeSet"),
   taskId: id,
   time: TaskTime.nullable(),
+});
+
+/** Changes a weekly task's day (ruling 291): free, any number of times; scheduling only. */
+export const MainTaskWeekdaySet = z.object({
+  ...base,
+  type: z.literal("MainTaskWeekdaySet"),
+  taskId: id,
+  weekday: isoWeekday,
 });
 
 /**
@@ -1000,6 +1015,7 @@ export const GameEvent = z.discriminatedUnion("type", [
   MainQuestDropRolled,
   MainDateMoved,
   MainTaskTimeSet,
+  MainTaskWeekdaySet,
   MainDifficultyCalibrated,
   MainQuestCancelled,
   MainDescriptionAdded,

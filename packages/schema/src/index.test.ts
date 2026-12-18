@@ -225,6 +225,9 @@ describe("v1.x task events (rulings 220-227)", () => {
   const b = { id: "e1", userId: "u1", at: 0 };
   const task = { taskId: "t", name: "Call", difficulty: "easy", effort: "quick" };
   it("accepts descriptions, the stressful flag and times on tasks and members", () => {
+    const every = (per: string) => ({ ...b, type: "MainTaskDefined", ...task, schedule: { kind: "recurring", count: 1, per, weekday: 2 } });
+    expect(() => parseEvent(every("week"))).not.toThrow();
+    expect(() => parseEvent(every("month"))).toThrow();
     const e = parseEvent({ ...b, type: "MainTaskDefined", ...task, description: "the bank", stressful: true, time: { minutes: 960, weekday: 3 }, schedule: { kind: "recurring", count: 1, per: "week" } });
     expect(e.type).toBe("MainTaskDefined");
     expect(() => parseEvent({ ...b, type: "MainTaskDefined", ...task, time: { minutes: 1440 }, schedule: { kind: "once", deadline: 5 } })).toThrow();

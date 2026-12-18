@@ -15,6 +15,7 @@ import {
   pendingQuestRolls,
   periodProgress,
   pushAlertPlan,
+  weekdayReached,
   quietMovedMinutes,
   qiForPoints,
   questBonusCap,
@@ -1273,15 +1274,52 @@ describe("v1.x patch: timed tasks (ruling 225)", () => {
     expect(quietMovedMinutes(12 * 60, null)).toBeNull();
   });
 
-  it("daily tasks push daily; weekly ones only with a weekday; a done period skips", () => {
+  it("daily tasks push daily; weekly ones on their day, Monday by default; a done period skips", () => {
     let s = replay([created, interview(), timed("d", { kind: "recurring", count: 1, per: "day" }, { minutes: 8 * 60 }), timed("w", { kind: "recurring", count: 1, per: "week" }, { minutes: 9 * 60, weekday: 3 }), timed("w2", { kind: "recurring", count: 1, per: "week" }, { minutes: 9 * 60 })]);
     const plan = pushAlertPlan(s, T0).filter((a) => a.kind === "task_time");
     expect(plan.filter((a) => a.taskId === "d").length).toBe(RULES_V1.notifications.horizonDays);
     // Day 2 (Wednesday) and every 7 days after.
     expect(plan.filter((a) => a.taskId === "w").map((a) => (a.at - T0 - 9 * H) / DAY).slice(0, 2)).toEqual([2, 9]);
-    expect(plan.some((a) => a.taskId === "w2")).toBe(false);
+    expect(plan.filter((a) => a.taskId === "w2").map((a) => (a.at - T0 - 9 * H) / DAY).slice(0, 2)).toEqual([0, 7]);
     s = applyEvent(s, complete("d", T0 + 7 * H));
     expect(pushAlertPlan(s, T0 + 7 * H).filter((a) => a.taskId === "d")[0]!.at).toBe(T0 + DAY + 8 * H);
+  });
+});
+
+describe("a weekly task's day (ruling 291)", () => {
+  const weekly = (extra: object = {}, time?: { minutes: number; weekday: number }) => ev("MainTaskDefined", T0, { taskId: "w", name: "Clean", difficulty: "easy", effort: "session", ...(time ? { time } : {}), schedule: { kind: "recurring", count: 1, per: "week", ...extra } });
+  const start = (e = weekly()) => replay([created, interview(), e]);
+  const shows = (s: CultivatorState) => [0, 1, 2, 3, 4, 5, 6].filter((d) => weekdayReached(s, "w", T0 + d * DAY + H));
+
+  it("is Monday by default, a picked day, or the notification's day in older logs", () => {
+    expect(shows(start())).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(shows(start(weekly({ weekday: 3 })))).toEqual([2, 3, 4, 5, 6]);
+    expect(shows(start(weekly({}, { minutes: 600, weekday: 7 })))).toEqual([6]);
+  });
+
+  it("is edited freely, and changes nothing but when the task shows", () => {
+    const s = start();
+    const moved = applyEvent(s, ev("MainTaskWeekdaySet", T0 + H, { taskId: "w", weekday: 5 }));
+    expect(shows(moved)).toEqual([4, 5, 6]);
+    expect(shows(applyEvent(moved, ev("MainTaskWeekdaySet", T0 + 2 * H, { taskId: "w", weekday: 1 })))).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    // The week, the pass and the miss stay Monday to Sunday: done on Tuesday counts, and a miss costs the same on the same day.
+    const at = T0 + 15 * DAY;
+    const [a, b] = [advanceTo(s, at), advanceTo(moved, at)];
+    expect({ qi: b.qi, gold: b.gold }).toEqual({ qi: a.qi, gold: a.gold });
+    expect(periodProgress(applyEvent(moved, complete("w", T0 + DAY)), "w")).toMatchObject({ done: 1, count: 1 });
+    expect(periodProgress(moved, "w")!.endsAt).toBe(T0 + 7 * DAY);
+  });
+
+  it("survives archiving, unless the restore picks another", () => {
+    const s = applyEvent(start(weekly({ weekday: 4 })), ev("MainTaskArchived", T0 + H, { taskId: "w" }));
+    const back = (extra: object) => applyEvent(s, ev("MainTaskRestored", T0 + 2 * H, { taskId: "w", schedule: { kind: "recurring", count: 1, per: "week", ...extra } })).main.tasks.w!.recurring!.weekday;
+    expect([back({}), back({ weekday: 2 })]).toEqual([4, 2]);
+  });
+
+  it("only a weekly task has one", () => {
+    const daily = replay([created, interview(), ev("MainTaskDefined", T0, { taskId: "w", name: "Clean", difficulty: "easy", effort: "session", schedule: { kind: "recurring", count: 1, per: "day" } })]);
+    expect(code(() => applyEvent(daily, ev("MainTaskWeekdaySet", T0 + H, { taskId: "w", weekday: 2 })))).toBe("not_weekly");
+    expect(weekdayReached(daily, "w", T0 + H)).toBe(true);
   });
 });
 

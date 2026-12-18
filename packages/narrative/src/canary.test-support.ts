@@ -89,6 +89,8 @@ export function canaryLog(): GameEvent[] {
   c.add("MainTaskDefined", at(3), { taskId: id("plain"), name: `${MAIN} plain`, difficulty: "mid", effort: "day", description: `${MAIN} plain description`, schedule: once(6) });
   c.add("MainTaskTimeSet", at(3), { taskId: id("plain"), time: { minutes: 700 } });
   c.add("MainTaskWorkedOn", at(3), { taskId: id("plain") });
+  c.add("MainTaskDefined", at(3), { taskId: id("weekly"), name: `${MAIN} weekly`, difficulty: "mid", effort: "session", schedule: { kind: "recurring", count: 1, per: "week", weekday: 3 } });
+  c.add("MainTaskWeekdaySet", at(3), { taskId: id("weekly"), weekday: 5 });
   c.add("MainDateMoved", at(4), { item: "task", itemId: id("plain"), deadline: at(7) });
   c.add("MainDescriptionCorrected", at(5), { item: "task", itemId: id("late"), description: `${SOUL} corrected description` });
   declare("trib-quest", 4);
