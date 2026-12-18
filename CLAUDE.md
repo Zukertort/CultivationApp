@@ -14,9 +14,10 @@ Where code and a ruling disagree, the ruling wins: fix the code. Where code and 
 ## Working method
 
 - Work through the MVP queue in docs/design.md, one branch per item. When
-  `pnpm test`, `pnpm typecheck`, `pnpm sim` and `check:release` (with the
-  web smoke test) all pass, merge to main and push without waiting: that is
-  standing approval.
+  `pnpm gate` (test, typecheck, lint, sim, check:release with the web smoke
+  test) passes on the committed branch, merge to main and push with
+  `pnpm land`, without waiting: that is standing approval. Never merge
+  without it (ruling 285).
 - Stop and ask only for:
   - the designer's decisions (art style, art and sound sources, balance
     choices marked as theirs);
@@ -66,6 +67,8 @@ Where code and a ruling disagree, the ruling wins: fix the code. Where code and 
 
 ```sh
 pnpm install
+pnpm gate        # every check side by side; logs in out/gate
+pnpm land        # merge the branch into main and push: only if the gate passed on this very commit
 pnpm test        # Vitest in every package
 pnpm typecheck
 pnpm sim         # run the economy simulator

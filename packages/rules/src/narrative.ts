@@ -61,13 +61,24 @@ export function onAvatarPicked(s: CultivatorState, e: EventOf<"AvatarPicked">): 
   s.narrative.avatar = e.avatar;
 }
 
-/** One chapter per week, from the Monday after it (ruling 261), never rewritten (262). */
+/** The Mondays of the journey's finished weeks without a chapter, oldest first: the order they are written in (ruling 286). */
+export function unwrittenWeeks(s: CultivatorState, at: number): string[] {
+  if (s.narrative.startedAt === null) return [];
+  const out: string[] = [];
+  const current = periodKey("week", at, s.tzOffsetMinutes);
+  for (let w = periodKey("week", s.narrative.startedAt, s.tzOffsetMinutes); w < current; w++) if (s.narrative.chapters[weekMonday(w)] === undefined) out.push(weekMonday(w));
+  return out;
+}
+
+/** One chapter per week, from the Monday after it (ruling 261), never rewritten (262), in week order (286). */
 export function onChapterWritten(s: CultivatorState, e: EventOf<"ChapterWritten">): void {
   const week = weekFromMonday(e.week);
   if (week === null) violate("not_a_week", "a chapter's week is named by its Monday");
   if (periodKey("week", e.at, s.tzOffsetMinutes) <= week) violate("week_not_over", "a week's chapter can be written from the Monday after it");
   if (s.narrative.startedAt !== null && periodKey("week", s.narrative.startedAt, s.tzOffsetMinutes) > week) violate("week_before_journey", "the journey hadn't begun that week");
   if (s.narrative.chapters[e.week] !== undefined) violate("chapter_exists", "this week's chapter is already written");
+  const next = unwrittenWeeks(s, e.at)[0];
+  if (next !== undefined && next < e.week) violate("earlier_week_unwritten", `the week of ${next} has no chapter yet`);
   for (const id of e.tribulationIds) if (!s.tribulations.items[id]) violate("unknown_tribulation", `tribulation ${id} does not exist`);
   s.narrative.chapters[e.week] = { at: e.at, tone: e.tone, tribulations: [...e.tribulationIds] };
 }
