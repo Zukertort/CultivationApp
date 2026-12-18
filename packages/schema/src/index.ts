@@ -821,6 +821,20 @@ export const PotionUsed = z.object({
   potion: z.enum(["gain", "legendary"]),
 });
 
+/** Buys a Fragment of the Old World with gold (ruling 268): the story only, never an advantage. */
+export const ScriptureBought = z.object({
+  ...base,
+  type: z.literal("ScriptureBought"),
+  scriptureId: id,
+});
+
+/** The first reading of an unlocked scripture (ruling 278); rereading logs nothing. */
+export const ScriptureRead = z.object({
+  ...base,
+  type: z.literal("ScriptureRead"),
+  scriptureId: id,
+});
+
 /** Rolled on the server with `rouletteOutcome(u)` and stored here. */
 export const RouletteSpun = z.object({
   ...base,
@@ -902,6 +916,8 @@ export const GameEvent = z.discriminatedUnion("type", [
   RouletteSpun,
   PotionBought,
   PotionUsed,
+  ScriptureBought,
+  ScriptureRead,
   CompanionPetted,
   DailyReminderSet,
   QuietHoursSet,

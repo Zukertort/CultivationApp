@@ -13,6 +13,7 @@ import { PathButtons, PathButtonsProvider } from "../lib/path-buttons";
 import { SoundProvider } from "../lib/sound";
 import { LogSounds } from "../features/sound";
 import { BreakthroughCinematic } from "../features/avatar";
+import { ScriptureReader } from "../features/scriptures";
 import { DB_NAME, getMeta, migrate, setMeta, settle } from "../lib/db";
 import { OTHER_TAB_TEXT, databaseErrorText } from "../lib/db-errors";
 import { acquireTabLock } from "../lib/tab-lock";
@@ -157,6 +158,7 @@ function Gate({ overlay }: { overlay?: ReactNode }) {
   return (
     <NotificationsProvider>
       <PathButtonsProvider>
+      <ScriptureReader>
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -178,6 +180,7 @@ function Gate({ overlay }: { overlay?: ReactNode }) {
         <Tabs.Screen name="settings" options={{ title: "Settings" }} />
       </Tabs>
       <PathButtons />
+      </ScriptureReader>
       <BreakthroughCinematic />
       <BreakthroughWatcher />
       <LogSounds />

@@ -1,6 +1,6 @@
 {
-  "$comment": "Ruling 268. Each file is at <language>/<file> in this folder. Canonical: unlock.moment is 'vow' (the Oath of Truth, CultivatorCreated), 'breakthrough' (a real breakthrough into unlock.realm, never an override) or 'first_tribulation' (the first tribulation completed in unlock.realm). Fragments: realm is the theme that sets the price tier (default, to review); price is gold, null until set with the simulator in days of physical-practice income (ruling 159).",
-  "version": 1,
+  "$comment": "Rulings 268 and 278. Each file is at <language>/<file> in this folder. Canonical: unlock.moment is 'vow' (the Oath of Truth, CultivatorCreated), 'breakthrough' (a real breakthrough into unlock.realm, never an override) or 'first_tribulation' (the first tribulation completed in unlock.realm). Fragments: realm is the theme; prices live in the rules config (scriptures.fragmentGold). filler: true marks a placeholder text: development builds show it, release builds hide the scripture. After replacing a file with the real text, delete its filler line and run: node apps/mobile/scripts/make-scriptures.mjs",
+  "version": 2,
   "languages": [
     "en"
   ],
@@ -13,7 +13,8 @@
       "file": "canonical/the-vow.md",
       "unlock": {
         "moment": "vow"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-foundation",
@@ -24,7 +25,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "foundation_establishment"
-      }
+      },
+      "filler": true
     },
     {
       "id": "foundation-tribulation",
@@ -35,7 +37,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "foundation_establishment"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-golden-core",
@@ -46,7 +49,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "core_formation"
-      }
+      },
+      "filler": true
     },
     {
       "id": "golden-core-tribulation",
@@ -57,7 +61,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "core_formation"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-nascent-soul",
@@ -68,7 +73,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "nascent_soul"
-      }
+      },
+      "filler": true
     },
     {
       "id": "nascent-soul-tribulation",
@@ -79,7 +85,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "nascent_soul"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-spirit-realm",
@@ -90,7 +97,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "spirit_realm"
-      }
+      },
+      "filler": true
     },
     {
       "id": "spirit-realm-tribulation",
@@ -101,7 +109,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "spirit_realm"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-void-god",
@@ -112,7 +121,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "void_god"
-      }
+      },
+      "filler": true
     },
     {
       "id": "void-god-tribulation",
@@ -123,7 +133,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "void_god"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-golden-god",
@@ -134,7 +145,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "golden_god"
-      }
+      },
+      "filler": true
     },
     {
       "id": "golden-god-tribulation",
@@ -145,7 +157,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "golden_god"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-true-god",
@@ -156,7 +169,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "true_god"
-      }
+      },
+      "filler": true
     },
     {
       "id": "true-god-tribulation",
@@ -167,7 +181,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "true_god"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-sovereign",
@@ -178,7 +193,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "sovereign"
-      }
+      },
+      "filler": true
     },
     {
       "id": "sovereign-tribulation",
@@ -189,7 +205,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "sovereign"
-      }
+      },
+      "filler": true
     },
     {
       "id": "breaking-immortal",
@@ -200,7 +217,8 @@
       "unlock": {
         "moment": "breakthrough",
         "realm": "immortal"
-      }
+      },
+      "filler": true
     },
     {
       "id": "immortal-tribulation",
@@ -211,7 +229,8 @@
       "unlock": {
         "moment": "first_tribulation",
         "realm": "immortal"
-      }
+      },
+      "filler": true
     },
     {
       "id": "the-sovereign-who-ascended",
@@ -219,7 +238,7 @@
       "kind": "fragment",
       "realm": "sovereign",
       "file": "fragments/the-sovereign-who-ascended.md",
-      "price": null
+      "filler": true
     },
     {
       "id": "the-sovereign-who-burned-the-scriptures",
@@ -227,7 +246,7 @@
       "kind": "fragment",
       "realm": "sovereign",
       "file": "fragments/the-sovereign-who-burned-the-scriptures.md",
-      "price": null
+      "filler": true
     },
     {
       "id": "the-nameless-immortal",
@@ -235,7 +254,7 @@
       "kind": "fragment",
       "realm": "immortal",
       "file": "fragments/the-nameless-immortal.md",
-      "price": null
+      "filler": true
     },
     {
       "id": "the-first-oath",
@@ -243,7 +262,7 @@
       "kind": "fragment",
       "realm": "qi_condensation",
       "file": "fragments/the-first-oath.md",
-      "price": null
+      "filler": true
     },
     {
       "id": "the-meeting-of-ten-thousand-paths",
@@ -251,7 +270,7 @@
       "kind": "fragment",
       "realm": "spirit_realm",
       "file": "fragments/the-meeting-of-ten-thousand-paths.md",
-      "price": null
+      "filler": true
     }
   ]
 }

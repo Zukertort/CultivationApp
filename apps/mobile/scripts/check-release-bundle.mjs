@@ -17,6 +17,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readScriptures } from "./make-scriptures.mjs";
 
 const app = join(dirname(fileURLToPath(import.meta.url)), "..");
 const arg = process.argv.indexOf("--platform");
@@ -25,6 +26,17 @@ const platforms = arg > 0 ? [process.argv[arg + 1]] : ["web", "android"];
 /** Strings only dev code contains: the scenario database's name, a scenario title, the dev panel's heading, the admin override (ruling 84). */
 // The delivery check is dev-only too (ruling 232).
 const DEV_MARKERS = ["cultivation-scenario.db", "Dead avatar (repent cycler)", "Open the dev panel", "Admin: manual override", "Lock the phone after scheduling a test"];
+/**
+ * Placeholder scriptures must not ship (ruling 278): every line of their
+ * texts long enough to be unmistakable, cut to its longest plain-ASCII run
+ * (the bundles encode other characters in their own ways).
+ */
+const ascii = (line) => line.split(/[^\x20-\x7e]|["'`\\]/).sort((a, b) => b.length - a.length)[0];
+const FILLER_MARKERS = [...new Set(readScriptures().filter((x) => x.filler).flatMap((x) => {
+  const runs = x.text.split("\n").map(ascii).filter((s) => s.length >= 24);
+  if (runs.length === 0) throw new Error(`the placeholder ${x.id} has no line the release check can look for`);
+  return runs;
+}))];
 /** A string the release app must contain (the oath). */
 const APP_MARKER = "I will not fake my achievements";
 
@@ -71,6 +83,11 @@ try {
 } catch {
   failed = true;
 }
+try {
+  execFileSync(process.execPath, [join(app, "scripts", "make-scriptures.mjs"), "--check"], { cwd: app, stdio: "inherit" });
+} catch {
+  failed = true;
+}
 /** The release variant's config (app.config.ts): its package id and no dev client. */
 const RELEASE_ENV = { ...process.env, APP_VARIANT: "release" };
 for (const platform of platforms) {
@@ -80,7 +97,7 @@ for (const platform of platforms) {
     const bundles = files(out).filter((f) => /\.(js|hbc)$/.test(f));
     // Hermes bytecode keeps its strings readable; latin1 keeps every byte.
     const text = bundles.map((f) => readFileSync(f, "latin1")).join("\n");
-    const found = DEV_MARKERS.filter((m) => text.includes(m));
+    const found = [...DEV_MARKERS, ...FILLER_MARKERS].filter((m) => text.includes(m));
     if (!text.includes(APP_MARKER)) {
       console.error(`${platform}: the app marker isn't in the bundle (${bundles.length} files); the check can't be trusted`);
       failed = true;
@@ -88,7 +105,7 @@ for (const platform of platforms) {
       console.error(`${platform}: dev-only code is in the release bundle: ${found.join(", ")}`);
       failed = true;
     } else {
-      console.log(`${platform}: release bundle has no dev scenario code (${bundles.length} bundle files checked)`);
+      console.log(`${platform}: release bundle has no dev scenario code or placeholder scripture (${bundles.length} bundle files checked)`);
       if (platform === "web" && (await smoke(out)) !== 0) {
         console.error("web: the smoke test failed");
         failed = true;

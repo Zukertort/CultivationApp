@@ -42,6 +42,7 @@ export const EVENT_SOUND: Partial<Record<GameEventType, SoundId>> = {
   GearRepaired: "tap",
   GearSold: "tap",
   PotionUsed: "tap",
+  ScriptureBought: "tap",
   WearableUsed: "tap",
   TribulationSetLocked: "warning",
   Repented: "loss",
