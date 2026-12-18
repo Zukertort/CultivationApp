@@ -78,7 +78,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Playback only: no microphone (MVP item 11).
     ["expo-audio", { microphonePermission: false, recordAudioAndroid: false }],
     ...(RELEASE ? ["./plugins/with-release-signing.js"] : ["expo-dev-client"]),
-    // Auto Backup: the real log only in release, nothing in development (ruling 217).
+    // expo-secure-store has no plugin here: its own would replace the backup rules below, which already leave its
+    // storage out (they only include what they name).
+    // Auto Backup: the real log and its chronicle only in release, nothing in development (ruling 217).
     ["./plugins/with-backup-rules.js", { release: RELEASE }],
   ],
   extra: { variant: VARIANT },

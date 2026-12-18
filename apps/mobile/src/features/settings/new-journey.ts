@@ -8,6 +8,8 @@
  * - files: claim evidence photos (documents/evidence, ruling 175), the image
  *   picker's cached copies, and exported logs left in the cache;
  * - the notifications the OS holds: scheduled ones and ones still shown.
+ * The chronicle of earlier journeys stays, as closed books (ruling 276): only
+ * its log id and journey number survive in the database.
  * Dev-only databases (dev settings, the scenario) are not the cultivator's
  * and stay.
  */
@@ -26,6 +28,9 @@ export const WHAT_IS_DELETED = [
   "Scheduled alerts and this phone's alert measurements",
   "App flags: your cultivator id, onboarding steps and prompts already answered",
 ] as const;
+
+/** Said beside the list (ruling 276). */
+export const WHAT_STAYS = "Any chapters already written stay on this phone, as closed books you can still read.";
 
 export interface WipeReport {
   /** Steps that failed after the log was deleted (the log itself is always gone when this returns). */
