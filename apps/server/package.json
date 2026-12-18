@@ -1,0 +1,26 @@
+{
+  "name": "@cultivation/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "tsx --env-file-if-exists=.dev.vars src/node.ts",
+    "deploy:test": "wrangler deploy"
+  },
+  "dependencies": {
+    "@cultivation/narrative": "workspace:*",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@cultivation/rules": "workspace:*",
+    "@cultivation/scenarios": "workspace:*",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0",
+    "wrangler": "4.172.1"
+  }
+}

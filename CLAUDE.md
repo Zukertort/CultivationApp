@@ -58,7 +58,8 @@ Where code and a ruling disagree, the ruling wins: fix the code. Where code and 
 - `packages/scenarios` — persona habits and the dev scenarios, shared by the simulator and the app's dev build
 - `tools/sim` — economy simulator (writes CSV to `tools/sim/out/`, gitignored)
 - `apps/mobile` — Expo app: routes in `src/app`, feature code in `src/features/<feature>`, shared code in `src/lib`, dev-only code (scenario loader, admin) in `src/dev`, development builds only. Two build variants (`app.config.ts`, rulings 187, 190). Tab bar: Home, Tasks, Realm, Store, Settings; Trials, Body and Soul open from floating buttons (`src/lib/path-buttons.tsx`, ruling 210). The avatar draws through a renderer interface (`src/features/avatar`: stacked PNG images, rulings 213-214; the code placeholder when art is missing; Rive after the MVP); icons through `src/lib/icons.tsx`; sound is `src/lib/sound.tsx` plus the registry in `src/features/sound`
-- `apps/server` — Hono on a free serverless tier (e.g. Cloudflare Workers), storing only the event log (ruling 274; not started)
+- `apps/server` — Hono on Cloudflare Workers (and Node locally): the storyteller's LLM proxy, storing nothing and never logging a body (rulings 274-280); sync later, storing only the event log
+- `tools/narrative` — `pnpm narrative preview`: prints what would leave the phone for a week's chapter
 - `assets/` — art, sound and lore, CC BY-NC 4.0 (code is MIT). What goes there and its file names: `docs/assets-plan.md`; how the art was made: `tools/art-prep/`; the Rive inputs (post-MVP): `docs/rive-contract.md`
 
 ## Commands
@@ -70,6 +71,7 @@ pnpm typecheck
 pnpm sim         # run the economy simulator
 pnpm sim:ascent  # the climb through Immortal (about 25 minutes, outside pnpm sim)
 pnpm sim:qi-pace # search the realm Qi multipliers (ruling 212, about 5 minutes)
+pnpm narrative preview --scenario core-mid --share body   # what the storyteller would receive (or an exported log)
 pnpm --filter @cultivation/mobile check:release   # architecture check, release bundles, web smoke test
 cd apps/mobile && pnpm exec expo start             # Metro for the phone's development build (--web for the browser)
 ```
