@@ -47,7 +47,7 @@ describe("the paid providers (ruling 273)", () => {
     expect(body).toContain(JSON.stringify(prompt.user));
     expect(`${String(url)}${body}`).not.toContain(KEYS[f.key]);
     expect(JSON.stringify(init!.headers)).toContain(KEYS[f.key]);
-    if (f.provider === "xai") expect(JSON.parse(body)).toMatchObject({ store: false });
+    if (f.provider === "xai") expect(JSON.parse(body)).toMatchObject({ store: false, reasoning: { effort: "low" } });
   });
 
   it.each(each)("%s: refusals, cut chapters and errors become reasons of our own", async (_, f) => {
@@ -74,7 +74,8 @@ describe("the paid providers (ruling 273)", () => {
   });
 
   it("answers only as a finalist with its key, and takes no real log before its policy is approved", () => {
-    expect(APPROVED_FOR_REAL.every((m) => FINALISTS.some((f) => f.model === m))).toBe(true);
+    // The designer's list: a change here needs their approval of the policy (ruling 298).
+    expect(APPROVED_FOR_REAL).toEqual(["grok-4.7"]);
     expect(() => pickProvider({ ...KEYS, LLM_PROVIDER: "anthropic", LLM_MODEL: "another" })).toThrow(UnconfiguredError);
     expect(() => pickProvider({ LLM_PROVIDER: "xai", LLM_MODEL: "grok-4.7" })).toThrow(UnconfiguredError);
     const testOnly = (provider: string, model: string, approved: string[]) => pickProvider({ ...KEYS, LLM_PROVIDER: provider, LLM_MODEL: model }, fetch, approved).testOnly;
@@ -94,6 +95,12 @@ describe("the blind test (rulings 273, 289)", () => {
     for (const k of key) expect(chapters.find((c) => c.label === k.label)!.text).toContain(`By ${k.model}`);
     expect(key.map((k) => k.label)).not.toEqual(["A", "B", "C", "D", "E"]);
     for (const c of chapters) expect(c.text).not.toContain(RECORD_MARK);
+  });
+
+  it("writes several samples with one finalist", async () => {
+    const { chapters, key } = await run({ finalists: [FINALISTS[2], FINALISTS[2]] });
+    expect(chapters.map((c) => c.label)).toEqual(["A", "B"]);
+    expect(key.map((k) => [k.model, k.label]).sort()).toEqual([["grok-4.7", "A"], ["grok-4.7", "B"]]);
   });
 
   it("goes on without one that fails, and notes what the phone would refuse", async () => {

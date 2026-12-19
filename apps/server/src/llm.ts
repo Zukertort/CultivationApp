@@ -126,14 +126,15 @@ function anthropic(call: Call): Provider {
   };
 }
 
-/** Grok's Responses API. `store: false`: the answer isn't kept for later turns; the 30-day audit copy is the account's setting. */
+/** Grok's Responses API. `store: false`: the answer isn't kept for later turns; the 30-day audit copy is the account's setting. Low
+ * effort: medium and high (its default) took 190 to over 240 seconds, past the server's limit; low about 60 (ruling 298). */
 function xai(call: Call): Provider {
   return {
     id: call.id,
     model: call.model,
     testOnly: call.testOnly,
     async generate({ system, user }, signal) {
-      const body = { model: call.model, store: false, max_output_tokens: MAX_OUTPUT, input: [{ role: "system", content: system }, { role: "user", content: user }] };
+      const body = { model: call.model, store: false, reasoning: { effort: "low" }, max_output_tokens: MAX_OUTPUT, input: [{ role: "system", content: system }, { role: "user", content: user }] };
       const out = (await ask(call, "https://api.grok.com/v1/responses", {}, body, signal)) as {
         status?: string;
         incomplete_details?: { reason?: string } | null;
@@ -180,9 +181,9 @@ export const FINALISTS = [
 /**
  * The models whose data policy the designer has approved for real logs
  * (rulings 273, 289; the policies: docs/llm-policies.md). In code on purpose:
- * no server setting can let a real log out. Empty until then.
+ * no server setting can let a real log out. Grok alone, since Dec 18, 2026 (ruling 298).
  */
-export const APPROVED_FOR_REAL: readonly string[] = [];
+export const APPROVED_FOR_REAL: readonly string[] = ["grok-4.7"];
 
 interface GeminiAnswer {
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
