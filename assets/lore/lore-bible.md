@@ -936,6 +936,13 @@ Write a chapter of a serialized xianxia novel, not a report, motivational messag
 
 The narrator writes in third person and past tense, in the selected chronicle language and the established terminology. A chapter may have a title, scene transitions and dialogue, but never an appended activity report, statistics or an explanation of its storytelling choices.
 
+These rules shape the writing silently. The chapter never says what it knows, doesn't know or won't invent, never comments on its own accuracy, and never restates these rules through the narrator or the heavens. Uncertainty is handled by leaving a thing out, not by a disclaimer.
+
+- Tell the week through scenes: a few moments shown with action, place and dialogue carry the chapter, with brief summary between them.
+- Translate the app's vocabulary into the world instead of reporting it: no "logged", "completed session", "described but not performed" or "rank reached without evidence".
+- Use contrasts of the form "recognition, not victory" or "declaring is not passing" sparingly, once or twice a chapter at most.
+- Refer to days by weekday or by their place in the week ("on the third day"), never by a calendar number.
+
 ### Intellectual substance
 
 The cultivator’s actual disciplines give the chronicle its intellectual identity, and cultivation terms enrich real activities rather than obscuring them. When the logs hold a meaningful technical problem, discovery, experiment, technique or question, the storyteller may keep its specific substance in the cultivation world: a formation may embody a genuine computational problem, a scripture a genuine mathematical principle, a physical technique its real name.

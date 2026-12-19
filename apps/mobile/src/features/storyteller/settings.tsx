@@ -8,19 +8,19 @@ import { AvatarChoice } from "@cultivation/schema";
 import { unwrittenWeeks } from "@cultivation/rules";
 import { useStore } from "../../lib/store";
 import { Button, Card, Field, Note, Row, Segmented, T, Toggle, when, words } from "../../lib/ui";
-import { CHAPTERS_HERE, PHONE_ONLY_TEXT, STORYTELLER_ON } from "./available";
+import { CHAPTERS_HERE, PHONE_ONLY_TEXT } from "./available";
 import { WhatIsSent } from "./sent";
 import { readCpuLimits, readServer, saveServer } from "./server";
 
 type Message = { text: string; error: boolean } | null;
 
 export function StorytellerSettings() {
-  return STORYTELLER_ON ? (
+  return (
     <>
       <StoryCard />
       <ServerCard />
     </>
-  ) : null;
+  );
 }
 
 function StoryCard() {

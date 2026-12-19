@@ -118,7 +118,7 @@ describe("the prompt", () => {
     expect(system).toBe(systemPrompt("BIBLE\n"));
     const p = weekPrompt(request(MAIN_ONLY));
     expect(p.indexOf("# Scriptures")).toBeLessThan(p.indexOf("# The week of"));
-    expect(p.trimEnd().endsWith("then its record.")).toBe(true);
+    expect(p.trimEnd().endsWith("is thrown away.")).toBe(true);
     expect(p).toContain("Locked (title only): ");
   });
 });

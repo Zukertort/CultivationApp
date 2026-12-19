@@ -15,8 +15,8 @@ import { shelveChapter, shelvedChapters, shelvedRecords, type ChapterEvent, type
 
 /** Waits before each new try after 503, 429 or the CPU limit. */
 export const RETRY_WAITS_MS = [5_000, 20_000, 60_000] as const;
-/** How long the phone waits for one answer: a little over the server's own limit (240 s). */
-export const ANSWER_TIMEOUT_MS = 250_000;
+/** How long the phone waits for one answer: a little over the server's own limit (360 s). */
+export const ANSWER_TIMEOUT_MS = 370_000;
 
 /** What `send` throws when no answer came at all. Not retried: the chapter may have been written, and paid for. */
 export class NoAnswer extends Error {

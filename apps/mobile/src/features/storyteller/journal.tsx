@@ -12,31 +12,31 @@ import { useDeviceSetting } from "../../lib/device-setting";
 import { localDateStamp, shareMarkdownFile } from "../../lib/export-file";
 import { useStore } from "../../lib/store";
 import { Button, C, Card, Note, Row, Screen, T, words } from "../../lib/ui";
-import { CHAPTERS_HERE, PHONE_ONLY_TEXT, STORYTELLER_ON } from "./available";
+import { CHAPTERS_HERE, PHONE_ONLY_TEXT } from "./available";
 import { BookReader, type Place } from "./reader";
 import { useBooks, type Book } from "./shelf";
 import { WriteCard } from "./write-card";
 
 /** On Home. */
 export function JournalButton() {
-  return STORYTELLER_ON ? <Button label="Journal" kind="ghost" onPress={() => router.navigate("/journal")} /> : null;
+  return <Button label="Journal" kind="ghost" onPress={() => router.navigate("/journal")} />;
 }
 
 /** On a Hall of Fame entry: the chapter that tells it. */
 export function TaleLink({ tribulationId }: { tribulationId: string }) {
   const { state } = useStore();
   const week = chapterOfTribulation(state, tribulationId);
-  if (week === null || !STORYTELLER_ON) return <T muted style={{ fontStyle: "italic" }}>No chapter tells it yet.</T>;
+  if (week === null) return <T muted style={{ fontStyle: "italic" }}>No chapter tells it yet.</T>;
   if (!CHAPTERS_HERE) return <T muted style={{ fontStyle: "italic" }}>{PHONE_ONLY_TEXT}</T>;
   return <Button label={`Read its chapter, the week of ${week}`} kind="ghost" onPress={() => router.navigate({ pathname: "/journal", params: { week, tap: String(Date.now()) } })} />;
 }
 
 export function JournalScreen() {
-  if (!CHAPTERS_HERE || !STORYTELLER_ON) {
+  if (!CHAPTERS_HERE) {
     return (
       <Screen>
         <Card title="Journal">
-          <T>{STORYTELLER_ON ? PHONE_ONLY_TEXT : "The storyteller hasn't arrived yet."}</T>
+          <T>{PHONE_ONLY_TEXT}</T>
           <Button label="Back to Home" kind="ghost" onPress={() => router.navigate("/")} />
         </Card>
       </Screen>
