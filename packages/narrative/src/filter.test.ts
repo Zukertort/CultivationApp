@@ -45,7 +45,7 @@ describe("the privacy filter (rulings 262, 265)", () => {
     }
     const all = GameEvent.options.map((o) => ("shape" in o ? o.shape.type.value : "?") as GameEventType);
     expect(all.filter((t) => !present.has(t))).toEqual([]);
-    const silent = ["DailyReminderSet", "QuietHoursSet", "StorytellerSharingSet", "DaoNameSet", "AvatarPicked", "ChapterWritten", "MainTaskTimeSet"];
+    const silent = ["DailyReminderSet", "QuietHoursSet", "StorytellerSharingSet", "DaoNameSet", "AvatarPicked", "ChapterWritten", "MainTaskTimeSet", "MainTaskWeekdaySet"];
     expect(all.filter((t) => !told.has(t) && !silent.includes(t))).toEqual([]);
     // What belongs to Body or Soul alone never tells anything on Main.
     const only = (path: Path) => all.filter((t) => told.has(t) && [...told.get(t)!].every((p) => p === path));

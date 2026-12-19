@@ -2,13 +2,13 @@
  * The Tasks tab's filters and urgency order (ruling 256). Display only: derived from the state, no events.
  *
  * - Today (the default): one-time tasks due by the end of today (overdue and expired included), recurring tasks still
- *   owed in their period (a weekly "3 a week" not yet done 3 times shows every day until it is), and quests whose
+ *   owed in their period (a weekly one from its day until done or the week ends, ruling 291), and quests whose
  *   nearest open date is today or earlier.
  * - This week: the same through the end of the 7th day (today and the next six).
  * - Quests: only the quest cards.
  * - All: everything open.
  */
-import { effectiveDeadline, mainQuestStatus, mainTaskStatus, periodProgress, type CultivatorState } from "@cultivation/rules";
+import { effectiveDeadline, mainQuestStatus, mainTaskStatus, periodProgress, weekdayReached, type CultivatorState } from "@cultivation/rules";
 
 export type TaskFilter = "today" | "week" | "quests" | "all";
 
@@ -59,7 +59,7 @@ export function taskShows(filter: TaskFilter, state: CultivatorState, id: string
   if (filter === "all") return true;
   if (filter === "quests") return false;
   const p = periodProgress(state, id);
-  if (p) return p.done < p.count;
+  if (p) return p.done < p.count && (filter === "week" || weekdayReached(state, id, now));
   return taskUrgency(state, id, now) <= horizon(filter, now);
 }
 

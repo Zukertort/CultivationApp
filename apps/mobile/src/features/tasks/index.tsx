@@ -183,7 +183,7 @@ function NewTask({ initial, onClose }: { initial: Partial<TaskDraft>; onClose: (
       onSubmit={async (d) => {
         const taskId = Crypto.randomUUID();
         const schedule =
-          d.kind === "once" ? { kind: "once" as const, deadline: endOfLocalDay(d.date!) } : { kind: "recurring" as const, count: Number(d.count), per: d.per };
+          d.kind === "once" ? { kind: "once" as const, deadline: endOfLocalDay(d.date!) } : { kind: "recurring" as const, count: Number(d.count), per: d.per, ...(d.per === "week" ? { weekday: d.weekday } : {}) };
         const r = await log({ type: "MainTaskDefined", ...draftFields(d, taskId), schedule });
         if (!r.ok) return r.message;
         onClose();

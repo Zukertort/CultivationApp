@@ -33,7 +33,8 @@ export interface TaskDraft {
   count: string;
   per: Period;
   time: number | null;
-  weekday: number | null;
+  /** A weekly task's day (ruling 291). */
+  weekday: number;
   monthDay: string;
   /** Notify at the exact time even inside quiet hours (ruling 243). */
   exactAnyway: boolean;
@@ -52,7 +53,7 @@ export const EMPTY_DRAFT: TaskDraft = {
   count: "1",
   per: "day",
   time: null,
-  weekday: null,
+  weekday: 1,
   monthDay: "",
   exactAnyway: false,
   stressful: false,
@@ -60,14 +61,13 @@ export const EMPTY_DRAFT: TaskDraft = {
   demon: null,
 };
 
-/** The draft's time as the schema takes it: a weekday only on a weekly task, a day of the month only on a monthly one. */
+/** The draft's time as the schema takes it: a day of the month only on a monthly one. */
 export function draftTime(d: TaskDraft): TaskTime | undefined {
   if (d.time === null) return undefined;
   const recurring = d.kind === "recurring";
   const monthDay = wholeNumber(d.monthDay);
   return {
     minutes: d.time,
-    ...(recurring && d.per === "week" && d.weekday !== null ? { weekday: d.weekday } : {}),
     ...(recurring && d.per === "month" && monthDay !== null && monthDay <= 31 ? { monthDay } : {}),
     ...(d.exactAnyway ? { ignoreQuiet: true } : {}),
   };
@@ -96,15 +96,15 @@ export function draftSummary(d: TaskDraft, demonName: (id: string) => string, me
   const time = draftTime(d);
   const when =
     d.kind === "recurring"
-      ? `${d.count} per ${d.per}`
+      ? `${d.count} per ${d.per}${d.per === "week" ? `, from ${WEEKDAYS[d.weekday - 1]}` : ""}`
       : d.date
         ? `One time, due ${dayLabel(d.date)} at 23:59`
         : member
           ? "Follows the quest's date"
           : "No date";
   const timeLine = time
-    ? `Notification at ${clockText(time.minutes)}${time.weekday ? ` on ${WEEKDAYS[time.weekday - 1]}s` : ""}${time.monthDay ? ` on day ${time.monthDay}` : ""}${
-        d.kind === "recurring" && ((d.per === "week" && !time.weekday) || (d.per === "month" && !time.monthDay) || d.per === "year") ? " (none: pick a day)" : ""
+    ? `Notification at ${clockText(time.minutes)}${d.kind === "recurring" && d.per === "week" ? ` on ${WEEKDAYS[d.weekday - 1]}s` : ""}${time.monthDay ? ` on day ${time.monthDay}` : ""}${
+        d.kind === "recurring" && ((d.per === "month" && !time.monthDay) || d.per === "year") ? " (none: pick a day)" : ""
       }${time.ignoreQuiet ? ", even inside quiet hours" : ""}`
     : "No notification time";
   return [
@@ -117,7 +117,7 @@ export function draftSummary(d: TaskDraft, demonName: (id: string) => string, me
   ];
 }
 
-export const LOCK_NOTE = "Once created, the name and effort are locked. The stressful flag can be turned on or off from the next completion; the difficulty can be calibrated after a completion; the date moved for a small fee (free in the first hour); the time changed freely.";
+export const LOCK_NOTE = "Once created, the name and effort are locked. The stressful flag can be turned on or off from the next completion; the difficulty can be calibrated after a completion; the date moved for a small fee (free in the first hour); the time and a weekly task's day changed freely.";
 
 function CrossTags({ draft, set }: { draft: TaskDraft; set: (p: Partial<TaskDraft>) => void }) {
   const { state } = useStore();
@@ -136,7 +136,7 @@ function CrossTags({ draft, set }: { draft: TaskDraft; set: (p: Partial<TaskDraf
   );
 }
 
-export type TimeDraft = Pick<TaskDraft, "kind" | "per" | "time" | "weekday" | "monthDay" | "exactAnyway">;
+export type TimeDraft = Pick<TaskDraft, "kind" | "per" | "time" | "monthDay" | "exactAnyway">;
 
 /** Ruling 243: a time inside quiet hours warns where the alert moves, and offers the exact time anyway, for this task only. */
 function QuietWarning({ draft, set }: { draft: TimeDraft; set: (p: Partial<TaskDraft>) => void }) {
@@ -160,25 +160,30 @@ function QuietWarning({ draft, set }: { draft: TimeDraft; set: (p: Partial<TaskD
   );
 }
 
-/** The time field with its note and, for a weekly or monthly task, the day it notifies on (ruling 225). */
+/** A weekly task's day (ruling 291). */
+export function WeekdayField({ value, onChange }: { value: number; onChange: (weekday: number) => void }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <T muted>Day of the week: it shows under Today from that day until done or the week ends on Sunday. A miss counts only at the week&apos;s end.</T>
+      <Row>
+        {WEEKDAYS.map((w, i) => (
+          <Chip key={w} label={w} on={value === i + 1} onPress={() => onChange(i + 1)} />
+        ))}
+      </Row>
+    </View>
+  );
+}
+
+/** The time field with its note and, for a monthly task, the day it notifies on (ruling 225). */
 export function TimeFields({ draft, set }: { draft: TimeDraft; set: (p: Partial<TaskDraft>) => void }) {
-  const needsDay = draft.kind === "recurring" && (draft.per === "week" || draft.per === "month" || draft.per === "year");
+  const needsDay = draft.kind === "recurring" && (draft.per === "month" || draft.per === "year");
   const inexact = useOptionalNotifications()?.exact === false;
   return (
     <View style={{ gap: 6 }}>
       <TimeField title="Time (optional)" value={draft.time} onChange={(time) => set({ time })} onClear={() => set({ time: null, exactAnyway: false })} hint={draft.time !== null ? TIME_NOTE + (inexact ? EXACT_NOTE : "") : "Only a notification: the deadline doesn't change."} />
       <QuietWarning draft={draft} set={set} />
       {draft.time !== null && needsDay ? (
-        draft.per === "week" ? (
-          <>
-            <T muted>On which day? Without one, a weekly task sends no notification.</T>
-            <Row>
-              {WEEKDAYS.map((w, i) => (
-                <Chip key={w} label={w} on={draft.weekday === i + 1} onPress={() => set({ weekday: draft.weekday === i + 1 ? null : i + 1 })} />
-              ))}
-            </Row>
-          </>
-        ) : draft.per === "month" ? (
+        draft.per === "month" ? (
           <Field label="Day of the month (1-31; the last day in shorter months). Without one, no notification." value={draft.monthDay} onChangeText={(monthDay) => set({ monthDay })} keyboardType="number-pad" maxLength={2} />
         ) : (
           <T muted>A yearly task sends no time notification.</T>
@@ -286,6 +291,7 @@ export function TaskForm({
         <>
           <Field label="How many times" value={draft.count} onChangeText={(count) => set({ count })} keyboardType="number-pad" maxLength={3} />
           <Segmented value={draft.per} options={PERIODS.map((v) => ({ value: v, label: `per ${v}` }))} onChange={(per) => set({ per })} />
+          {draft.per === "week" ? <WeekdayField value={draft.weekday} onChange={(weekday) => set({ weekday })} /> : null}
         </>
       )}
       <TimeFields draft={draft} set={set} />

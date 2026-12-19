@@ -223,6 +223,7 @@ const TELL: { [T in GameEventType]: Teller<T> } = {
   MainItemExtended: ({ e, after, tz }) => main(`Extended ${itemName(after, e.item, e.itemId)} to ${localDate(e.until, tz)}.`),
   MainDateMoved: ({ e, after, tz }) => main(`Moved ${itemName(after, e.item, e.itemId)} to ${localDate(e.deadline, tz)}.`),
   MainTaskTimeSet: NOT_TOLD,
+  MainTaskWeekdaySet: NOT_TOLD,
   MainDifficultyCalibrated: ({ e, after }) => main(`Judged the task ${taskName(after, e.taskId)} to be ${e.difficulty} in truth.`),
   MainDescriptionAdded: ({ e, after }) => [{ path: describesSoul(after, e.item, e.itemId) ? "soul" : "main", text: `Described ${itemName(after, e.item, e.itemId)}: ${q(e.description)}` }],
   MainDescriptionEdited: ({ e, after }) =>

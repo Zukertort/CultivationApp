@@ -50,7 +50,15 @@ export interface MainTask {
   /** One-time tasks outside a quest. Quest members use the quest's. */
   due: Due | null;
   /** Recurring tasks only. */
-  recurring: { count: number; per: Period; endsAt: number | null; activeFrom: number; period: PeriodTally } | null;
+  recurring: {
+    count: number;
+    per: Period;
+    endsAt: number | null;
+    activeFrom: number;
+    period: PeriodTally;
+    /** A weekly task's day (ISO, 1 = Monday): when it starts to show, never when it is due (ruling 291). */
+    weekday: number | null;
+  } | null;
   completedAt: number | null;
   completions: number;
   /** Qi paid before multipliers (decay and taper included): the quest bonus input. */
@@ -455,13 +463,15 @@ function newDue(deadline: number, at: number): Due {
   return { deadline, definedAt: at, originalMs: deadline - at, extended: false };
 }
 
-function recurringOf(schedule: Extract<TaskSchedule, { kind: "recurring" }>, at: number, tz: number): NonNullable<MainTask["recurring"]> {
+/** `day`: a weekly task's day when the schedule names none. */
+function recurringOf(schedule: Extract<TaskSchedule, { kind: "recurring" }>, at: number, tz: number, day = 1): NonNullable<MainTask["recurring"]> {
   return {
     count: schedule.count,
     per: schedule.per,
     endsAt: schedule.endsAt ?? null,
     activeFrom: at,
     period: { key: periodKey(schedule.per, at, tz), done: 0, activeMs: 0 },
+    weekday: schedule.per === "week" ? (schedule.weekday ?? day) : null,
   };
 }
 
@@ -515,7 +525,7 @@ function addTask(s: CultivatorState, e: TaskFields, schedule: TaskSchedule | nul
     questId,
     status: "open",
     due: schedule?.kind === "once" ? newDue(schedule.deadline, e.at) : null,
-    recurring: schedule?.kind === "recurring" ? recurringOf(schedule, e.at, s.tzOffsetMinutes) : null,
+    recurring: schedule?.kind === "recurring" ? recurringOf(schedule, e.at, s.tzOffsetMinutes, e.time?.weekday) : null,
     completedAt: null,
     completions: 0,
     paidBaseQi: 0,
@@ -850,7 +860,7 @@ export function onTaskRestored(s: CultivatorState, e: EventOf<"MainTaskRestored"
     lineage.recurringTaskId = null;
     return;
   }
-  const next = recurringOf(e.schedule, e.at, s.tzOffsetMinutes);
+  const next = recurringOf(e.schedule, e.at, s.tzOffsetMinutes, old?.weekday ?? undefined);
   if (old && old.per === next.per && old.count === next.count) next.period = old.period;
   else if (old) settlePeriod(s, t, e.at, rules);
   t.recurring = next;
@@ -954,6 +964,26 @@ export function onTaskTimeSet(s: CultivatorState, e: EventOf<"MainTaskTimeSet">,
   if (st !== "open" && st !== "expired") violate(`task_${st}`, `the task is ${st}`);
   checkTime(e.time, t.recurring);
   t.time = e.time ? { ...e.time } : null;
+  if (e.time?.weekday !== undefined) t.recurring!.weekday = e.time.weekday;
+}
+
+/** Changes a weekly task's day (ruling 291): nothing but when it shows and notifies. */
+export function onTaskWeekdaySet(s: CultivatorState, e: EventOf<"MainTaskWeekdaySet">, rules: RulesConfig): void {
+  const t = s.main.tasks[e.taskId];
+  if (!t) violate("unknown_task", `task ${e.taskId} does not exist`);
+  const st = statusAt(s, t, e.at, rules);
+  if (st !== "open") violate(`task_${st}`, `the task is ${st}`);
+  if (t.recurring?.per !== "week") violate("not_weekly", "only a weekly task has a day of the week");
+  t.recurring.weekday = e.weekday;
+}
+
+/** ISO weekday (1 = Monday) of a local day. */
+const isoWeekdayOf = (day: number) => (((day + 3) % 7) + 7) % 7 + 1;
+
+/** Whether a recurring task's day has come this week (ruling 291): always for one that isn't weekly. */
+export function weekdayReached(state: CultivatorState, taskId: string, at: number): boolean {
+  const day = state.main.tasks[taskId]?.recurring?.weekday ?? null;
+  return day === null || isoWeekdayOf(localDay(at, state.tzOffsetMinutes)) >= day;
 }
 
 /**
@@ -1398,7 +1428,7 @@ export function questDeadlineAlerts(state: CultivatorState, rules: RulesConfig =
  * Timed tasks' notifications from `from` to `until` (ruling 225): a one-time
  * task (a quest member included) on its deadline's local date; a daily task
  * every day; a weekly one on its weekday and a monthly one on its day of the
- * month (the month's last day when shorter), none without them; a yearly one
+ * month (the month's last day when shorter), none without it; a yearly one
  * never. A recurring task whose current period is already done skips the
  * rest of that period. Quiet hours and rest are applied by the push plan.
  */
@@ -1417,12 +1447,12 @@ export function taskTimeAlerts(state: CultivatorState, from: number, until: numb
       if (at >= from && at <= until) out.push({ taskId, at, ...(time.ignoreQuiet ? { ignoreQuiet: true as const } : {}) });
       continue;
     }
-    if (r.per === "year" || (r.per === "week" && time.weekday === undefined) || (r.per === "month" && time.monthDay === undefined)) continue;
+    if (r.per === "year" || (r.per === "month" && time.monthDay === undefined)) continue;
     for (let day = localDay(from, tz); day <= localDay(until, tz); day++) {
       const at = start(day) + time.minutes * MINUTE;
       if (at < from || at > until || at < r.activeFrom || (r.endsAt !== null && at >= r.endsAt)) continue;
       const date = new Date(day * DAY);
-      if (r.per === "week" && ((date.getUTCDay() + 6) % 7) + 1 !== time.weekday) continue;
+      if (r.per === "week" && isoWeekdayOf(day) !== r.weekday) continue;
       if (r.per === "month") {
         const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
         if (date.getUTCDate() !== Math.min(time.monthDay!, last)) continue;

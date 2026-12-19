@@ -29,7 +29,7 @@ import { now as clockNow } from "../../lib/clock";
 import { useStore, type EventInput, type LogResult } from "../../lib/store";
 import { Button, C, Card, Field, Row, Segmented, Spot, T, Toggle, relative, useSpotlight, useSpotlightTarget, when, words } from "../../lib/ui";
 import { questProgress, taskUrgency } from "./filter";
-import { DIFFICULTIES, EMPTY_DRAFT, TaskForm, TimeFields, WEEKDAYS, draftFields, type TaskDraft, type TimeDraft } from "./form";
+import { DIFFICULTIES, EMPTY_DRAFT, TaskForm, TimeFields, WeekdayField, WEEKDAYS, draftFields, type TaskDraft, type TimeDraft } from "./form";
 
 /** The System's word for a stressful task conquered, rotating (ruling 226). */
 const STRESSFUL_LINES = [
@@ -81,7 +81,7 @@ const feeText = (fee: number) => (fee === 0 ? "Free: within the first hour after
 
 function timeText(t: MainTask): string | null {
   if (!t.time) return null;
-  const day = t.time.weekday ? ` on ${WEEKDAYS[t.time.weekday - 1]}s` : t.time.monthDay ? ` on day ${t.time.monthDay}` : "";
+  const day = t.recurring?.weekday ? ` on ${WEEKDAYS[t.recurring.weekday - 1]}s` : t.time.monthDay ? ` on day ${t.time.monthDay}` : "";
   return `at ${clockText(t.time.minutes)}${day}${t.time.ignoreQuiet ? " (even in quiet hours)" : ""}`;
 }
 
@@ -212,7 +212,6 @@ function TimePanel({ id, t }: { id: string; t: MainTask }) {
     kind: t.recurring ? "recurring" : "once",
     per: t.recurring?.per ?? "day",
     time: t.time?.minutes ?? null,
-    weekday: t.time?.weekday ?? null,
     monthDay: t.time?.monthDay ? String(t.time.monthDay) : "",
     exactAnyway: !!t.time?.ignoreQuiet,
   });
@@ -242,7 +241,7 @@ export function TaskRow({ id, t, member }: { id: string; t: MainTask; member?: b
   const tags = [t.crossBody ? "also Body" : "", t.crossSoulDemonId ? `also hits ${state.soul.demons[t.crossSoulDemonId]?.name ?? "a demon"}` : "", t.stressful ? "stressful" : ""].filter(Boolean);
   const time = timeText(t);
   const line = progress
-    ? `${progress.done} of ${progress.count} this ${progress.per}`
+    ? `${progress.done} of ${progress.count} this ${progress.per}${t.recurring?.weekday ? `, from ${WEEKDAYS[t.recurring.weekday - 1]}` : ""}`
     : due
       ? st === "expired"
         ? `Expired ${relative(effectiveDeadline(due, state.rest, now), now)}: one extension left within ${RULES_V1.main.extension.windowDays} days`
@@ -287,6 +286,12 @@ export function TaskRow({ id, t, member }: { id: string; t: MainTask; member?: b
             <T style={{ fontWeight: "700", color: C.gold }}>{target("task", t.name)}</T>
             {!t.recurring && st === "open" ? (
               <MovePanel item="task" id={id} current={t.due?.deadline ?? null} label={t.questId && !t.due ? "Give it its own date" : "Move the date"} {...(quest ? { max: effectiveDeadline(quest.due, state.rest, now) } : {})} />
+            ) : null}
+            {t.recurring?.weekday && st === "open" ? (
+              <WeekdayField
+                value={t.recurring.weekday}
+                onChange={(weekday) => weekday !== t.recurring!.weekday && void act({ type: "MainTaskWeekdaySet", taskId: id, weekday }, `${target("task", t.name)}: from ${WEEKDAYS[weekday - 1]} each week`, id)}
+              />
             ) : null}
             <TimePanel id={id} t={t} />
             {t.recurring ? <CalibratePanel id={id} t={t} /> : null}
