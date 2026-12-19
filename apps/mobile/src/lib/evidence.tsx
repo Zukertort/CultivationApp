@@ -24,7 +24,8 @@ function keepPhoto(asset: ImagePicker.ImagePickerAsset): string {
   dir.create({ idempotent: true, intermediates: true });
   const ext = (asset.fileName ?? asset.uri).match(/\.[a-z0-9]+$/i)?.[0] ?? ".jpg";
   const dest = new File(dir, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`);
-  new File(asset.uri).copy(dest);
+  // Sync: copy() returns a promise, and a photo that failed to copy must not be attached.
+  new File(asset.uri).copySync(dest);
   return dest.uri;
 }
 
