@@ -14,7 +14,7 @@ import { SoundProvider } from "../lib/sound";
 import { LogSounds } from "../features/sound";
 import { BreakthroughCinematic } from "../features/avatar";
 import { ScriptureReader } from "../features/scriptures";
-import { ChronicleKeeper } from "../features/storyteller";
+import { ChronicleKeeper, WriterProvider } from "../features/storyteller";
 import { DB_NAME, getMeta, migrate, setMeta, settle } from "../lib/db";
 import { OTHER_TAB_TEXT, databaseErrorText } from "../lib/db-errors";
 import { acquireTabLock } from "../lib/tab-lock";
@@ -159,6 +159,7 @@ function Gate({ overlay }: { overlay?: ReactNode }) {
   return (
     <NotificationsProvider>
       <PathButtonsProvider>
+      <WriterProvider>
       <ScriptureReader>
       <Tabs
         screenOptions={{
@@ -182,6 +183,7 @@ function Gate({ overlay }: { overlay?: ReactNode }) {
       </Tabs>
       <PathButtons />
       </ScriptureReader>
+      </WriterProvider>
       <BreakthroughCinematic />
       <BreakthroughWatcher />
       <LogSounds />

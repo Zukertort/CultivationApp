@@ -10,6 +10,8 @@ import type { Bible } from "./bible.js";
 import { LlmError, UnconfiguredError, pickProvider, type LlmEnv, type Provider, type Usage } from "./llm.js";
 
 export interface Env extends LlmEnv {
+  /** "real" on the server for real chapters, which then refuses test data (ruling 289); anything else takes test data only. */
+  ACCEPTS?: string;
   SERVER_TOKEN?: string;
 }
 
@@ -30,6 +32,9 @@ export interface Deps {
   log?: (line: string) => void;
   provider?: (env: Env) => Provider;
 }
+
+/** A test-only provider never takes real logs, whatever the setting says. */
+const accepts = (env: Env, p: Provider): "test" | "real" => (env.ACCEPTS === "real" && !p.testOnly ? "real" : "test");
 
 const MAX_BODY = 2_000_000;
 const LLM_TIMEOUT_MS = 240_000;
@@ -68,10 +73,10 @@ export function createApp({ bible, log = console.log, provider = pickProvider }:
 
   app.get("/health", (c) => c.json({ ok: true }));
 
-  /** What a client checks before sending anything: which provider answers, and whether it takes real logs. */
+  /** What a client checks before sending anything: which provider answers, and which logs it takes. */
   app.get("/v1/provider", async (c) => {
     const p = provider(c.env);
-    return c.json({ provider: p.id, model: p.model, testOnly: p.testOnly, bibleHash: (await bible()).hash });
+    return c.json({ provider: p.id, model: p.model, testOnly: p.testOnly, accepts: accepts(c.env, p), bibleHash: (await bible()).hash });
   });
 
   app.post("/v1/chapter", async (c) => {
@@ -95,7 +100,8 @@ export function createApp({ bible, log = console.log, provider = pickProvider }:
     const llm = provider(c.env);
     line.provider = llm.id;
     line.model = llm.model;
-    if (llm.testOnly && parsed.data.source !== "test") return refuse("real_log_on_test_provider", 403);
+    const takes = accepts(c.env, llm);
+    if (parsed.data.source !== takes) return refuse(takes === "test" ? "real_log_on_test_server" : "test_log_on_real_server", 403);
 
     const lore = await bible();
     const { text, usage } = await llm.generate({ system: systemPrompt(lore.text), user: weekPrompt(parsed.data) }, AbortSignal.timeout(LLM_TIMEOUT_MS));

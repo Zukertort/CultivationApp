@@ -51,6 +51,18 @@ describe("POST /v1/chapter", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("keeps real and test logs on their own servers (ruling 289)", async () => {
+    const paid = { id: "paid", model: "m", testOnly: false, generate: vi.fn(async () => ({ text: "x", usage: { input: 0, cached: 0, output: 0 } })) };
+    const app = createApp({ bible: () => bible, log: () => {}, provider: () => paid });
+    const real = { ...request, source: "real" };
+    const on = async (e: Env) => [(await post(app, real, e)).status, (await post(app, request, e)).status, ((await (await app.request("/v1/provider", { headers: { authorization: `Bearer ${TOKEN}` } }, e)).json()) as { accepts: string }).accepts];
+    expect(await on({ ...env, ACCEPTS: "real" })).toEqual([200, 403, "real"]);
+    expect(await on(env)).toEqual([403, 200, "test"]);
+    // A test-only provider stays one, even on the real server's setting.
+    const test = createApp({ bible: () => bible, log: () => {} });
+    expect((await post(test, real, { ...env, ACCEPTS: "real" })).status).toBe(403);
+  });
+
   it("refuses unknown fields, private content without its toggle, broken JSON and oversized bodies", async () => {
     const app = createApp({ bible: () => bible, log: () => {} });
     expect((await post(app, { ...request, userId: "u" })).status).toBe(400);

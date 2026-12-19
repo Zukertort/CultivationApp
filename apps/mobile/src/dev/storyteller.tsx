@@ -7,7 +7,6 @@
  * never sent to a test-only provider (rulings 273, 276).
  */
 import { useEffect, useState } from "react";
-import { Platform } from "react-native";
 import { useSQLiteContext } from "expo-sqlite";
 import { ChapterTone } from "@cultivation/schema";
 import { periodKey, weekMonday } from "@cultivation/rules";
@@ -17,19 +16,7 @@ import { now as clockNow } from "../lib/clock";
 import { useJourney } from "../lib/journey";
 import { useStore } from "../lib/store";
 import { Button, Card, Field, Note, Row, Segmented, T, Toggle, when, words } from "../lib/ui";
-import { noteCpuLimit, readCpuLimits } from "./loader";
-
-const KEYS = { url: "storyteller_url", token: "storyteller_token" } as const;
-
-/** Loaded on use: a development build from before expo-secure-store has no native side for it. */
-async function secure(): Promise<typeof import("expo-secure-store")> {
-  if (Platform.OS === "web") throw new Error("Only on the phone: the browser has no secure storage.");
-  try {
-    return await import("expo-secure-store");
-  } catch {
-    throw new Error("This development build has no secure storage yet: install a new one.");
-  }
-}
+import { noteCpuLimit, readCpuLimits, readServer, saveServer, sendToServer, type CpuLimit } from "../features/storyteller";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -44,18 +31,13 @@ export function Storyteller() {
   const [shown, setShown] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [limits, setLimits] = useState<{ at: number; status: number }[]>([]);
+  const [limits, setLimits] = useState<CpuLimit[]>(readCpuLimits);
 
   useEffect(() => {
-    void readCpuLimits().then(setLimits, () => undefined);
-  }, []);
-
-  useEffect(() => {
-    if (Platform.OS === "web") return;
-    void secure()
-      .then(async (s) => {
-        setUrl((await s.getItemAsync(KEYS.url)) ?? "");
-        setToken((await s.getItemAsync(KEYS.token)) ?? "");
+    void readServer()
+      .then((x) => {
+        setUrl(x.url);
+        setToken(x.token);
       })
       .catch((e: unknown) => setNote({ text: message(e), error: true }));
   }, []);
@@ -74,9 +56,9 @@ export function Storyteller() {
 
   const save = () =>
     run(async () => {
-      const s = await secure();
-      await s.setItemAsync(KEYS.url, url.trim());
-      await s.setItemAsync(KEYS.token, token.trim());
+      const x = await saveServer({ url, token });
+      setUrl(x.url);
+      setToken(x.token);
       return "Saved in this phone's secure storage.";
     });
 
@@ -94,14 +76,14 @@ export function Storyteller() {
       return `The week of ${weekMonday(week)}, a ${chronicle.source} log, for ${chronicle.dir}. Nothing was sent.`;
     });
 
-  /** The body, or why there is none (ruling 290); the Worker's CPU limit is noted, status only (ruling 287). */
-  const read = async (res: Response): Promise<string> => {
-    const body = await res.text();
-    if (res.ok) return body;
-    const f = serverFailure(res.status, body);
+  /** The answer, or why there is none (ruling 290); the Worker's CPU limit is noted, status only (ruling 287). */
+  const ask1 = async (path: string, body?: string): Promise<string> => {
+    const res = await sendToServer({ url: url.trim().replace(/\/+$/, ""), token: token.trim() }, path, body);
+    if (res.status === 200) return res.body;
+    const f = serverFailure(res.status, res.body);
     if (f.kind === "cpu_limit") {
-      await noteCpuLimit(res.status);
-      setLimits(await readCpuLimits());
+      noteCpuLimit(res.status);
+      setLimits(readCpuLimits());
     }
     throw new Error(`No chapter: ${f.text}.${f.retry ? " It may pass: ask again in a minute." : ""}`);
   };
@@ -109,16 +91,10 @@ export function Storyteller() {
   const ask = () =>
     run(async () => {
       const { request } = await build();
-      const base = url.trim().replace(/\/+$/, "");
-      if (!/^https:\/\//.test(base)) throw new Error("The server's address starts with https://");
-      const headers = { authorization: `Bearer ${token.trim()}`, "content-type": "application/json" };
-      const info = await fetch(`${base}/v1/provider`, { headers });
-      const about = await read(info);
-      const provider = JSON.parse(about) as { provider: string; model: string; testOnly: boolean };
-      if (provider.testOnly && request.source !== "test") throw new Error(`Not sent: ${provider.provider} is for test data only and this is your real log.`);
-      const res = await fetch(`${base}/v1/chapter`, { method: "POST", headers, body: JSON.stringify(request) });
-      const body = await read(res);
-      const out = JSON.parse(body) as { answer: string };
+      if (!/^https:\/\//.test(url.trim())) throw new Error("The server's address starts with https://");
+      const provider = JSON.parse(await ask1("/v1/provider")) as { provider: string; model: string; accepts: "test" | "real" };
+      if (provider.accepts !== request.source) throw new Error(`Not sent: this server takes ${provider.accepts === "test" ? "test data only and this is your real log" : "the real log only and this is a scenario"}.`);
+      const out = JSON.parse(await ask1("/v1/chapter", JSON.stringify(request))) as { answer: string };
       const checked = checkAnswer({ answer: out.answer, request, terms: privateTerms(events) });
       if (!checked.ok) throw new Error(`Refused by the phone's check: ${checked.problems.map((p) => `${p.code} (${p.detail})`).join("; ")}`);
       setShown(checked.chapter);
