@@ -2,7 +2,8 @@
 
 Read on Dec 18, 2026, for rulings 273 and 289: no real log goes to a provider before the designer approves its
 policy. Approving one means adding its model to `APPROVED_FOR_REAL` in `apps/server/src/llm.ts`; nothing else lets a
-real log out. These are the published terms, not legal advice, and they change: read them again before approving.
+real log out. **Approved: Grok 4.7 only (the designer, Dec 18, 2026, ruling 298)**, with Zero Data Retention if the
+account allows it, the standard 30 days otherwise. These are the published terms, not legal advice, and they change: read them again before approving.
 
 | Finalist | Trains on API content | Keeps it | Price per 1M tokens, in / out | Recommendation |
 | --- | --- | --- | --- | --- |

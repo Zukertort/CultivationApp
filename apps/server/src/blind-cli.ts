@@ -6,6 +6,7 @@
  *     [--tone heroic]       pep_talk, heroic or mocking
  *     [--share body,soul]   instead of the log's own toggles
  *     [--only grok-4.7,…]   some of the finalists, by model
+ *     [--samples 2]         chapters from each, 1 by default
  *     [--send]              without it nothing is sent: it says what would be
  *
  * The keys come from apps/server/.dev.vars; a finalist without one is left
@@ -39,6 +40,7 @@ const { values: o, positionals } = parseArgs({
     tone: { type: "string", default: "heroic" },
     share: { type: "string" },
     only: { type: "string" },
+    samples: { type: "string", default: "1" },
     send: { type: "boolean", default: false },
   },
 });
@@ -59,6 +61,8 @@ const { request } = buildRequest({
   ...(shares ? { sharing: { body: shares.includes("body"), soul: shares.includes("soul") } } : {}),
 });
 
+const samples = Number(o.samples);
+if (![1, 2, 3].includes(samples)) fail("--samples is 1, 2 or 3.");
 const only = o.only?.split(",").map((x) => x.trim());
 for (const m of only ?? []) if (!FINALISTS.some((f) => f.model === m)) fail(`No finalist "${m}". Known: ${FINALISTS.map((f) => f.model).join(", ")}`);
 const asked = FINALISTS.filter((f) => !only || only.includes(f.model));
@@ -74,8 +78,16 @@ if (!o.send) {
 if (ready.length === 0) fail("Nobody to ask.");
 
 const bible = await loadBible(readFileSync(new URL("../../../assets/lore/lore-bible.md", import.meta.url), "utf8"));
+/** What a provider says of its own retention, where it says it (Grok's header). */
+const retention = new Set<string>();
+const fetcher: typeof fetch = async (...a) => {
+  const res = await fetch(...a);
+  const zdr = res.headers.get("x-zero-data-retention");
+  if (zdr !== null) retention.add(`Zero Data Retention: ${zdr === "true" ? "on" : "off, kept for the standard 30 days"}.`);
+  return res;
+};
 try {
-  const { chapters, key } = await runBlind({ request, terms: privateTerms(events), finalists: ready, keys, bible, roll: (n) => randomInt(n) });
+  const { chapters, key } = await runBlind({ request, terms: privateTerms(events), finalists: ready.flatMap((f) => Array.from({ length: samples }, () => f)), keys, bible, fetcher, roll: (n) => randomInt(n) });
   const run = `${request.week}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}`;
   const out = new URL("../out/", import.meta.url);
   const dir = new URL(`blind/${run}/`, out);
@@ -84,7 +96,8 @@ try {
   for (const c of chapters) writeFileSync(new URL(`${c.label}.md`, dir), c.text);
   const keyFile = new URL(`blind-keys/${run}.json`, out);
   writeFileSync(keyFile, JSON.stringify({ week: request.week, tone: request.tone, source, bibleHash: bible.hash, finalists: key }, null, 2));
-  console.log(`\n${chapters.length} of ${ready.length} wrote a chapter: ${fileURLToPath(dir)}\nWho wrote which, what went wrong and what it cost, to read last: ${fileURLToPath(keyFile)}`);
+  console.log(`\n${chapters.length} of ${ready.length * samples} chapters written: ${fileURLToPath(dir)}\nWho wrote which, what went wrong and what it cost, to read last: ${fileURLToPath(keyFile)}`);
+  for (const r of retention) console.log(r);
 } catch (e) {
   fail(e instanceof NotApproved ? e.message : "The blind test failed.");
 }
