@@ -869,7 +869,7 @@ export const RULES_V1: RulesConfig = Object.freeze({
     riskHours: 72,
     legendaryCapDays: 365,
   },
-  // PROVISIONAL, to review (sim): about 0.5, 1, 2 and 3 days of physical-practice income (ruling 159, 13.5-18.3 gold a
+  // Accepted until a simulator review says otherwise (ruling 302): about 0.5, 1, 2 and 3 days of physical-practice income (ruling 159, 13.5-18.3 gold a
   // day), by the fragment's theme realm: cheap, but some effort.
   scriptures: {
     fragmentGold: {
