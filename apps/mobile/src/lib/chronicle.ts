@@ -12,6 +12,7 @@ import { chronicleIdentity, type ChronicleIdentity } from "@cultivation/narrativ
 import { CHRONICLE_META, getMeta, setMeta } from "./db";
 
 export interface OpenChronicle extends ChronicleIdentity {
+  database: string;
   logId: string;
   journey: number;
 }
@@ -23,5 +24,5 @@ export async function openChronicle(db: SQLiteDatabase, dbName: string): Promise
     await setMeta(db, CHRONICLE_META.logId, logId);
   }
   const journey = Number((await getMeta(db, CHRONICLE_META.journey)) ?? 1);
-  return { logId, journey, ...chronicleIdentity({ database: dbName, logId, journey }) };
+  return { database: dbName, logId, journey, ...chronicleIdentity({ database: dbName, logId, journey }) };
 }

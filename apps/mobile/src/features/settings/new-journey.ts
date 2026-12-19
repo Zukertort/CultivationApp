@@ -55,7 +55,7 @@ function removeFiles(): string[] {
     if (dir.exists) dir.delete();
   });
   attempt("exported logs", () => {
-    for (const f of new Directory(Paths.cache).list()) if (f instanceof File && /^cultivation-.*\.json$/.test(f.name)) f.delete();
+    for (const f of new Directory(Paths.cache).list()) if (f instanceof File && /^cultivation-.*\.(json|md)$/.test(f.name)) f.delete();
   });
   return problems;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { OATH_TEXT, CLOSED_DOOR_OATH, GameEvent } from "@cultivation/schema";
-import { DAY, RuleViolation, applyEvent, periodKey, unwrittenWeeks, weekBounds, weekFromMonday, weekMonday } from "./index.js";
+import { DAY, RuleViolation, applyEvent, chapterOfTribulation, chapterToneOutcome, periodKey, unwrittenWeeks, weekBounds, weekFromMonday, weekMonday } from "./index.js";
 import { strictReplay as replay } from "./test-support.js";
 
 // Monday 2026-11-02 00:00 in Buenos Aires (UTC-3).
@@ -67,6 +67,20 @@ describe("the storyteller's inputs (rulings 261-266, 275)", () => {
     expect(code(() => applyEvent(one, chapter("2026-11-16", at)))).toBe("earlier_week_unwritten");
     const all = applyEvent(applyEvent(one, chapter("2026-11-09", at)), chapter("2026-11-16", at));
     expect(unwrittenWeeks(all, at)).toEqual([]);
+  });
+
+  it("rolls each tone alike, and finds the chapter that tells a tribulation", () => {
+    expect([0, 0.33, 0.34, 0.66, 0.67, 0.99].map(chapterToneOutcome)).toEqual(["pep_talk", "pep_talk", "heroic", "heroic", "mocking", "mocking"]);
+    const s = replay([created]);
+    const told = (chapters: Record<string, string[]>, completedAt: number | null) => ({
+      ...s,
+      narrative: { ...s.narrative, chapters: Object.fromEntries(Object.entries(chapters).map(([w, t]) => [w, { at: 0, tone: "heroic" as const, tribulations: t }])) },
+      tribulations: { ...s.tribulations, items: { t: { completedAt } as never } },
+    });
+    const weeks = { "2026-11-02": ["t"], "2026-11-09": ["t"], "2026-11-16": [] };
+    expect(chapterOfTribulation(told(weeks, T0 + 2 * DAY), "t")).toBe("2026-11-02");
+    expect(chapterOfTribulation(told(weeks, T0 + 15 * DAY), "t")).toBe("2026-11-09");
+    expect(chapterOfTribulation(told({}, T0), "t")).toBeNull();
   });
 
   it("only a vacation has a destination", () => {

@@ -70,6 +70,14 @@ export function unwrittenWeeks(s: CultivatorState, at: number): string[] {
   return out;
 }
 
+/** The chapter that tells a tribulation (ruling 262): its completion's week when that one does, else the latest that does. */
+export function chapterOfTribulation(s: CultivatorState, tribulationId: string): string | null {
+  const telling = Object.entries(s.narrative.chapters).filter(([, c]) => c.tribulations.includes(tribulationId)).map(([week]) => week).sort();
+  const done = s.tribulations.items[tribulationId]?.completedAt ?? null;
+  const week = done === null ? null : weekMonday(periodKey("week", done, s.tzOffsetMinutes));
+  return week !== null && telling.includes(week) ? week : (telling.at(-1) ?? null);
+}
+
 /** The tone rolled for a chapter nobody picked one for (ruling 261), from a uniform u in [0, 1): each as likely. */
 export function chapterToneOutcome(u: number): ChapterTone {
   return u < 1 / 3 ? "pep_talk" : u < 2 / 3 ? "heroic" : "mocking";

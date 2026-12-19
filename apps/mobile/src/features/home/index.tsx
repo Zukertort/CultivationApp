@@ -14,6 +14,7 @@ import { GuidanceBox } from "../guidance";
 import { InboxCard } from "../inbox";
 import { IntegrityLogCard } from "../integrity";
 import { PoseSummary } from "../skills";
+import { JournalButton } from "../storyteller";
 import { useStore } from "../../lib/store";
 import { Amount, Button, C, Card, Row, SOUL_HEX, Screen, T, cap, words } from "../../lib/ui";
 
@@ -46,6 +47,8 @@ export function HomeScreen() {
 
       <Avatar />
       {ART_READY ? null : <T muted>Placeholder art, drawn in code until the real art arrives.</T>}
+
+      <JournalButton />
 
       <Card title="Character">
         <T>{`Class: ${state.class.id ? cap(state.class.id) : "chosen when leaving Foundation"}`}</T>

@@ -3,9 +3,7 @@
  * realm, newest first, with its criteria, dates, evidence and the
  * breakthrough it counted toward, and the Immortal tally. Evidence can be
  * added later (TribulationEvidenceAdded): a record only, never a payment or a
- * completion. Each entry keeps an empty tale slot for Roadmap 8, where the
- * LLM writes a tale from the logs and evidence; the hall is also context for
- * the main story.
+ * completion. Each entry links to the chapter that tells it (ruling 262).
  */
 import { useState } from "react";
 import { Image, Linking, Pressable, View } from "react-native";
@@ -14,6 +12,7 @@ import type { ClaimEvidence } from "@cultivation/schema";
 import { REALMS, RULES_V1, hallOfFame, type EvidenceRef, type HallEntry, type Realm } from "@cultivation/rules";
 import { EvidencePicker } from "../../lib/evidence";
 import { useStore } from "../../lib/store";
+import { TaleLink } from "../storyteller";
 import { Button, C, Card, Note, Row, Screen, T, when, words } from "../../lib/ui";
 
 const day = (at: number) => new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
@@ -68,8 +67,7 @@ function Entry({ x }: { x: HallEntry }) {
       <T muted>{`Declared ${day(x.declaredAt)} · passed ${when(x.passedAt)}${x.completedAt !== x.passedAt ? ` · completed ${day(x.completedAt)}` : ""}`}</T>
       <T muted>{countedText(x.counted)}</T>
       {x.evidence.length > 0 ? x.evidence.map((e, i) => <EvidenceItem key={`${e.ref}-${i}`} e={e} />) : <T muted>No evidence yet.</T>}
-      {/* The tale slot (Roadmap 8): written by the LLM from the logs and evidence, read here. */}
-      <T muted style={{ fontStyle: "italic" }}>Tale: not written yet. The chronicler comes with the story.</T>
+      <TaleLink tribulationId={x.tribulationId} />
       {adding ? (
         <View style={{ gap: 6 }}>
           <EvidencePicker

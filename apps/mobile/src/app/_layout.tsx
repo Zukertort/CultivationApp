@@ -178,6 +178,7 @@ function Gate({ overlay }: { overlay?: ReactNode }) {
         <Tabs.Screen name="body" options={{ title: "Body", tabBarButton: NO_TAB_BUTTON, tabBarItemStyle: { display: "none" } }} />
         <Tabs.Screen name="soul" options={{ title: "Soul", tabBarButton: NO_TAB_BUTTON, tabBarItemStyle: { display: "none" } }} />
         <Tabs.Screen name="hall" options={{ title: "Hall of Fame", tabBarButton: NO_TAB_BUTTON, tabBarItemStyle: { display: "none" } }} />
+        <Tabs.Screen name="journal" options={{ title: "Journal", tabBarButton: NO_TAB_BUTTON, tabBarItemStyle: { display: "none" } }} />
         <Tabs.Screen name="store" options={{ title: "Store" }} />
         <Tabs.Screen name="settings" options={{ title: "Settings" }} />
       </Tabs>
