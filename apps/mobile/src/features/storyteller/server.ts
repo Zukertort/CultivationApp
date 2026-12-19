@@ -81,5 +81,5 @@ export function noteCpuLimit(status: number): void {
   const all = [...readCpuLimits(), { at: Date.now(), status }].slice(-100);
   const f = limitsFile();
   if (!f.exists) f.create();
-  f.write(JSON.stringify(all));
+  f.writeSync(JSON.stringify(all));
 }

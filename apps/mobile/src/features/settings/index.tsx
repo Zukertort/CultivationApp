@@ -3,6 +3,7 @@ import { buildLabel } from "../../lib/build-info";
 import { Screen, T } from "../../lib/ui";
 import { ExportCard, NewJourneyCard } from "./data";
 import { SoundSettings } from "../sound";
+import { StorytellerSettings } from "../storyteller";
 import { NotificationSettings } from "./notifications";
 
 export function SettingsScreen() {
@@ -10,6 +11,7 @@ export function SettingsScreen() {
     <Screen>
       <NotificationSettings />
       <SoundSettings />
+      <StorytellerSettings />
       <ExportCard />
       <NewJourneyCard />
       <T muted>{buildLabel()}</T>

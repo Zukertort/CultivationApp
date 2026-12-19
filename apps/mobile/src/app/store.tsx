@@ -8,7 +8,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Alert, View } from "react-native";
-import { CLOSED_DOOR_OATH, type GearSlot } from "@cultivation/schema";
+import { CLOSED_DOOR_OATH, NineMarvel, type GearSlot } from "@cultivation/schema";
 import { DAY, GEAR_REALMS, RULES_V1, potionPrice, potionStatus, vacationDaysLeft, vacationPrice, repairPrice, sellPrice, shopPrice, stash, wearable, wornItem, type GearItem, type GearRealm } from "@cultivation/rules";
 import { GearWarnings, LEGENDARY_COLOR, durability, gearName, gearStats, isDead } from "../lib/gear";
 import { now as clockNow } from "../lib/clock";
@@ -17,7 +17,7 @@ import { useStore, type EventInput } from "../lib/store";
 import { HAS_SCRIPTURES, ScripturesSection } from "../features/scriptures";
 import { WearablesSection } from "../features/wearables";
 import { OathPanel } from "../lib/oath";
-import { Amount, Button, C, Card, Chip, Field, Meter, Note, Row, Screen, Segmented, T, when, wholeNumber, words } from "../lib/ui";
+import { Amount, Button, C, Card, Chip, Field, Meter, Note, Row, Screen, Segmented, T, cap, when, wholeNumber, words } from "../lib/ui";
 
 const SLOTS: readonly GearSlot[] = ["armor", "weapon"];
 const OFFERS: readonly { slot: GearSlot; kind: "robe" | "shop" }[] = [
@@ -212,6 +212,9 @@ function ItemView({ item, children }: { item: GearItem; children?: ReactNode }) 
   );
 }
 
+/** "The Lake of Ten Thousand Stars" (ruling 270). */
+const marvelName = (m: NineMarvel) => `The ${m.split("_").map((w) => (["of", "the", "a"].includes(w) ? w : cap(w))).join(" ")}`;
+
 /** Services (rulings 159-163): a vacation bought here; class change and extensions, priced here, are bought where they're used. */
 function Services({ days, setDays, act }: { days: string; setDays: (d: string) => void; act: (input: EventInput, ok: string) => Promise<void> }) {
   const { state, now } = useStore();
@@ -220,6 +223,7 @@ function Services({ days, setDays, act }: { days: string; setDays: (d: string) =
   const left = vacationDaysLeft(state, now);
   const price = vacationPrice(state, Math.max(1, n));
   const resting = state.rest !== null && now < state.rest.end;
+  const [marvel, setMarvel] = useState<NineMarvel | null>(null);
   return (
     <>
       <Card title="Vacation">
@@ -234,10 +238,16 @@ function Services({ days, setDays, act }: { days: string; setDays: (d: string) =
           <>
             <T muted>{`${vacationPrice(state, 1)} gold a day here. ${left} vacation days available now.`}</T>
             <Field label="Days" value={days} onChangeText={setDays} keyboardType="number-pad" maxLength={2} />
+            <T muted>Where to? Optional: without one, the storyteller picks a place that fits the story.</T>
+            <Row>
+              {NineMarvel.options.map((m) => (
+                <Chip key={m} label={marvelName(m)} on={marvel === m} onPress={() => setMarvel(marvel === m ? null : m)} />
+              ))}
+            </Row>
             <Button
               label={n >= 1 ? `Start a ${n}-day vacation (${Math.ceil(price)} gold)` : "Start a vacation"}
               disabled={state.progress.diedAt !== null || n < 1 || n > left || state.gold < price}
-              onPress={() => void act({ type: "RestStarted", kind: "vacation", until: now + n * DAY }, `On vacation for ${n} days.`)}
+              onPress={() => void act({ type: "RestStarted", kind: "vacation", until: now + n * DAY, ...(marvel ? { destination: marvel } : {}) }, `On vacation for ${n} days${marvel ? `, at ${marvelName(marvel)}` : ""}.`)}
             />
           </>
         )}

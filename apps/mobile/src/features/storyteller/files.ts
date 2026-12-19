@@ -19,14 +19,15 @@ function folder(dir: Directory): ShelfFiles {
     },
     write: (name, text) => {
       if (!dir.exists) dir.create({ intermediates: true });
-      // Written whole beside it first: a full disk or a kill leaves the old file, or none.
+      // Written whole beside it first: a full disk or a kill leaves the old file, or none. The Sync calls matter: plain
+      // write() and move() return promises, and the next step must find the last one done.
       const tmp = new File(dir, name + TMP);
       if (tmp.exists) tmp.delete();
       tmp.create();
-      tmp.write(text);
+      tmp.writeSync(text);
       const old = new File(dir, name);
       if (old.exists) old.delete();
-      tmp.move(old);
+      tmp.moveSync(old);
     },
   };
 }
