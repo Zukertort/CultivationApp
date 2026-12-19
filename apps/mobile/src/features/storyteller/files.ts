@@ -5,7 +5,7 @@
  */
 import { Platform } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
-import type { ShelfFiles } from "@cultivation/narrative";
+import { chronicleIdentity, type ShelfFiles } from "@cultivation/narrative";
 import type { OpenChronicle } from "../../lib/chronicle";
 
 const TMP = ".tmp";
@@ -32,7 +32,8 @@ function folder(dir: Directory): ShelfFiles {
   };
 }
 
-/** The open journey's folder, or null on the web. */
-export function shelfFiles(c: OpenChronicle): ShelfFiles | null {
-  return Platform.OS === "web" ? null : folder(new Directory(Paths.document, c.dir));
+/** A journey's folder, the open one's unless another is named; null on the web. */
+export function shelfFiles(c: OpenChronicle, journey = c.journey): ShelfFiles | null {
+  if (Platform.OS === "web") return null;
+  return folder(new Directory(Paths.document, chronicleIdentity({ database: c.database, logId: c.logId, journey }).dir));
 }

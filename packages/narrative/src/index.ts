@@ -10,3 +10,4 @@ export * from "./chronicle.js";
 export * from "./server-error.js";
 export * from "./shelf.js";
 export * from "./writer.js";
+export * from "./book.js";

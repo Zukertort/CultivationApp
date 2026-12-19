@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialState, type CultivatorState } from "@cultivation/rules";
-import { chapterText, chapterTitle, shelveChapter, shelvedChapters, shelvedRecords, unloggedChapters, type ChapterRecord, type NewChapter } from "./index.js";
+import { bookText, chapterText, holdsSoul, chapterTitle, shelveChapter, shelvedChapters, shelvedRecords, unloggedChapters, type ChapterRecord, type NewChapter } from "./index.js";
 import { memoryFiles } from "./shelf.test-support.js";
 
 const record = (week: string): ChapterRecord => ({ version: 1, week, tone: "heroic", characters: [], facts: [{ text: `Rain in ${week}.`, paths: ["main"] }], relationships: [], places: [], recommendations: [], threads: [], resolved: [] });
@@ -50,6 +50,18 @@ describe("a journey's chapters on the phone (rulings 262, 287, 292)", () => {
     shelveChapter(files, chapter("2026-11-02"));
     expect(() => shelveChapter(files, { ...chapter("2026-11-02"), chapter: "# Other" })).toThrow("already saved");
     expect(chapterText(files, "2026-11-02")).toContain("Rain");
+  });
+
+  it("makes one readable book of them, saying which text is lost", () => {
+    const files = memoryFiles();
+    for (const w of ["2026-11-02", "2026-11-09"]) shelveChapter(files, chapter(w));
+    files.all.delete("2026-11-09.md");
+    const book = shelvedChapters(files);
+    expect(holdsSoul(book)).toBe(true);
+    expect(holdsSoul(book.map((c) => ({ ...c, shared: { body: true, soul: false } })))).toBe(false);
+    expect(bookText("The Journey of Ricardo", book, files)).toBe(
+      "# The Journey of Ricardo\n\n## Rain of 2026-11-02\n\n*Week of 2026-11-02 · Heroic*\n\nIt rained.\n\n---\n\n## Rain of 2026-11-09\n\n*Week of 2026-11-09 · Heroic*\n\n*This chapter's text is missing from the phone.*\n",
+    );
   });
 
   it("goes on without lost or damaged files", () => {
