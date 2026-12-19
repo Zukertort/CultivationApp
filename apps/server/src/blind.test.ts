@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { RECORD_MARK, buildRequest, systemPrompt, weekPrompt } from "@cultivation/narrative";
+import { RECORD_JSON_SCHEMA, RECORD_MARK, RecordDraft, buildRequest, systemPrompt, weekPrompt } from "@cultivation/narrative";
 import { periodKey } from "@cultivation/rules";
 import { SCENARIOS } from "@cultivation/scenarios";
 import { runBlind, type BlindInput } from "./blind.js";
@@ -12,7 +12,13 @@ const bible = { text: "the bible", hash: "h" };
 const KEYS: LlmEnv = { ANTHROPIC_API_KEY: "key-a", XAI_API_KEY: "key-x", MOONSHOT_API_KEY: "key-m", GEMINI_PAID_API_KEY: "key-g", GEMINI_API_KEY: "key-free" };
 
 const chapter = (model: string) =>
-  `# By ${model}\n\n${"The rain fell on the quiet courtyard all night long. ".repeat(8)}\n\n${RECORD_MARK}\n${JSON.stringify({ characters: [], facts: [], tells: [] })}`;
+  `# By ${model}\n\n${"The rain fell on the quiet courtyard all night long. ".repeat(8).trim()}\n\n${RECORD_MARK}\n${JSON.stringify({ characters: [], facts: [], tells: [] })}`;
+
+/** Grok answers in JSON, which the server turns back into the contract's format. */
+const asJson = (t: string) => {
+  const [text, record] = t.split(RECORD_MARK);
+  return JSON.stringify({ chapter: text, record: record ? (JSON.parse(record) as object) : null });
+};
 
 /** Each provider's own answer format; `text` by model, or a Response to give instead. */
 function upstream(text: (model: string) => string | Response = chapter) {
@@ -24,7 +30,7 @@ function upstream(text: (model: string) => string | Response = chapter) {
     const body = u.includes("anthropic")
       ? { stop_reason: "end_turn", content: [{ type: "thinking", thinking: "hmm" }, { type: "text", text: t }], usage: { input_tokens: 10, cache_read_input_tokens: 4, output_tokens: 5 } }
       : u.includes("grok")
-        ? { status: "completed", output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: t }] }], usage: { input_tokens: 10, input_tokens_details: { cached_tokens: 4 }, output_tokens: 5 } }
+        ? { status: "completed", output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: asJson(t) }] }], usage: { input_tokens: 10, input_tokens_details: { cached_tokens: 4 }, output_tokens: 5 } }
         : u.includes("moonshot")
           ? { choices: [{ finish_reason: "stop", message: { reasoning_content: "hmm", content: t } }], usage: { prompt_tokens: 10, cached_tokens: 4, completion_tokens: 5 } }
           : { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "hmm", thought: true }, { text: t }] } }], usageMetadata: { promptTokenCount: 10, cachedContentTokenCount: 4, candidatesTokenCount: 3, thoughtsTokenCount: 2 } };
@@ -44,10 +50,10 @@ describe("the paid providers (ruling 273)", () => {
     const [url, init] = fetcher.mock.calls[0]!;
     const body = init!.body as string;
     expect(body).toContain(JSON.stringify(prompt.system));
-    expect(body).toContain(JSON.stringify(prompt.user));
+    expect(body).toContain(JSON.stringify(prompt.user).slice(1, -1));
     expect(`${String(url)}${body}`).not.toContain(KEYS[f.key]);
     expect(JSON.stringify(init!.headers)).toContain(KEYS[f.key]);
-    if (f.provider === "xai") expect(JSON.parse(body)).toMatchObject({ store: false, reasoning: { effort: "low" } });
+    if (f.provider === "xai") expect(JSON.parse(body)).toMatchObject({ store: false, reasoning: { effort: "low" }, text: { format: { type: "json_schema" } } });
   });
 
   it.each(each)("%s: refusals, cut chapters and errors become reasons of our own", async (_, f) => {
@@ -71,6 +77,27 @@ describe("the paid providers (ruling 273)", () => {
     }[f.provider];
     const got = [await why(refusal), await why(cut), await why({}), await why({}, 429), await why({}, 529), await why({}, 404), await why({}, 401)];
     expect(got).toEqual(["safety_block", "other", "other", "quota", "upstream_busy", "bad_model", "other"]);
+  });
+
+  it("holds Grok to a schema that says what the phone's check accepts (ruling 300)", () => {
+    const entry = { paths: ["main"], refs: ["f1"] };
+    const full = {
+      characters: [{ name: "Jian Mo", introduced: true, interaction: "x", ...entry }],
+      facts: [{ text: "x", ...entry }],
+      relationships: [{ character: "Jian Mo", text: "x", ...entry }],
+      places: [{ name: "x", text: "x", ...entry }],
+      recommendations: [{ by: null, text: "x", ...entry }],
+      threads: [{ text: "x", ...entry }],
+      resolved: ["x"],
+      tells: ["f1"],
+    };
+    const parsed = RecordDraft.parse(full);
+    const lists = RECORD_JSON_SCHEMA.properties as Record<string, { items: { properties?: object } }>;
+    expect(Object.keys(lists)).toEqual(Object.keys(parsed));
+    for (const [k, v] of Object.entries(full)) {
+      const first: unknown = v[0];
+      if (typeof first === "object") expect(Object.keys(lists[k]!.items.properties!).sort()).toEqual(Object.keys(first!).sort());
+    }
   });
 
   it("answers only as a finalist with its key, and takes no real log before its policy is approved", () => {

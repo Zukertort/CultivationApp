@@ -60,3 +60,24 @@ export const ChapterRecord = z
   })
   .strict();
 export type ChapterRecord = z.infer<typeof ChapterRecord>;
+
+/** RecordDraft as a JSON Schema, for providers that can hold an answer to one (ruling 300): then no chapter comes without its record. */
+export const RECORD_JSON_SCHEMA = (() => {
+  const str = (maxLength = 600) => ({ type: "string", minLength: 1, maxLength });
+  const ref = { type: "string", pattern: "^f[0-9]+$" };
+  const cast = { type: "string", enum: [...CAST] };
+  const object = (properties: Record<string, object>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+  const list = (items: object, maxItems: number) => ({ type: "array", items, maxItems });
+  const entry = (properties: Record<string, object>) =>
+    object({ ...properties, paths: { ...list({ type: "string", enum: ["main", "body", "soul"] }, 3), minItems: 1 }, refs: list(ref, 60) });
+  return object({
+    characters: list(entry({ name: cast, introduced: { type: "boolean" }, interaction: str() }), 9),
+    facts: list(entry({ text: str() }), 20),
+    relationships: list(entry({ character: cast, text: str() }), 9),
+    places: list(entry({ name: str(120), text: str() }), 10),
+    recommendations: list(entry({ by: { anyOf: [cast, { type: "null" }] }, text: str() }), 10),
+    threads: list(entry({ text: str() }), 10),
+    resolved: list(str(40), 50),
+    tells: list(ref, 500),
+  });
+})();

@@ -79,6 +79,9 @@ export function weekPrompt(r: ChapterRequest): string {
     `# Where the cultivator stands as the week ends\n${JSON.stringify(r.summary, null, 1)}`,
     `# The week of ${r.week}\n${r.facts.length ? r.facts.map((f) => `[${f.ref}] ${WEEKDAYS[new Date(`${f.day}T00:00:00Z`).getUTCDay()]} (${f.path}) ${f.text}`).join("\n") : "Nothing was recorded this week."}`,
     ...(r.spiritQuote === null ? [] : [`# The spirit's words\nThis week the protagonist enters the Spirit Realm, and the spirit quotes a tribulation conquered in Nascent Soul: "${r.spiritQuote}"`]),
-    `# Write\nTone: ${TONE[r.tone]}\nWrite this week's chapter in scenes, then its record.`,
+    `# Write\nTone: ${TONE[r.tone]}\nChoose the two to four moments of this week that make the best scenes and write those; let the rest go.
+The conditions of a trial and the parts of a quest are background for you: give each at most one concrete detail, in passing or in someone's mouth, never one after another.
+Before you answer, reread the chapter as a novel reader would and cut every sentence that says what something is not, what hasn't been done or proven, or what the heavens or a ledger recorded.
+Then, always, the line ${RECORD_MARK} and the JSON record: a chapter without its record is thrown away.`,
   ].join("\n\n");
 }

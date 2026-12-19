@@ -3,7 +3,7 @@
  * LLM_MODEL. A `testOnly` provider never receives a real log. The finalists
  * join with Roadmap 8's blind test, after their data policies are checked.
  */
-import { RECORD_MARK, type FailureReason } from "@cultivation/narrative";
+import { RECORD_JSON_SCHEMA, RECORD_MARK, type FailureReason } from "@cultivation/narrative";
 
 export interface Prompt {
   /** The contract and the bible: the same for every chapter, so providers can cache it. */
@@ -136,6 +136,25 @@ function anthropic(call: Call): Provider {
   };
 }
 
+/**
+ * Left to free text, Grok at low effort forgot the continuity record half the
+ * time (ruling 300). Held to a schema it can't, and the phone still gets the
+ * format the contract describes.
+ */
+const AS_JSON = `Here the answer is one JSON object instead of two parts with a line between: "chapter" holds the whole chapter in Markdown, its "# " title included, and "record" the continuity record.`;
+const ANSWER_SCHEMA = { type: "object", properties: { chapter: { type: "string", minLength: 1000 }, record: RECORD_JSON_SCHEMA }, required: ["chapter", "record"], additionalProperties: false };
+
+function inOurFormat(json: string): string {
+  let out: { chapter?: unknown; record?: unknown };
+  try {
+    out = JSON.parse(json) as typeof out;
+  } catch {
+    throw new LlmError("other", "BAD_JSON");
+  }
+  if (typeof out?.chapter !== "string") throw new LlmError("other", "BAD_JSON");
+  return `${out.chapter.trim()}\n\n${RECORD_MARK}\n${JSON.stringify(out.record)}`;
+}
+
 /** Grok's Responses API. `store: false`: the answer isn't kept for later turns; the 30-day audit copy is the account's setting. Low
  * effort unless LLM_EFFORT says otherwise: about a minute, where medium and high (its own default) take three or more (ruling 298). */
 function xai(call: Call): Provider {
@@ -144,7 +163,14 @@ function xai(call: Call): Provider {
     model: call.model,
     testOnly: call.testOnly,
     async generate({ system, user }, signal) {
-      const body = { model: call.model, store: false, reasoning: { effort: call.effort }, max_output_tokens: MAX_OUTPUT, input: [{ role: "system", content: system }, { role: "user", content: user }] };
+      const body = {
+        model: call.model,
+        store: false,
+        reasoning: { effort: call.effort },
+        max_output_tokens: MAX_OUTPUT,
+        input: [{ role: "system", content: system }, { role: "user", content: `${user}\n\n${AS_JSON}` }],
+        text: { format: { type: "json_schema", name: "chapter", strict: true, schema: ANSWER_SCHEMA } },
+      };
       const out = (await ask(call, "https://api.grok.com/v1/responses", {}, body, signal)) as {
         status?: string;
         incomplete_details?: { reason?: string } | null;
@@ -154,7 +180,7 @@ function xai(call: Call): Provider {
       const parts = (out.output ?? []).filter((x) => x.type === "message").flatMap((x) => x.content ?? []);
       const refused = parts.some((x) => x.type === "refusal") || out.incomplete_details?.reason === "content_filter";
       if (out.status !== "completed" || refused) throw cutShort(out.incomplete_details?.reason ?? out.status, refused);
-      const text = parts.filter((x) => x.type === "output_text").map((x) => x.text ?? "").join("");
+      const text = inOurFormat(parts.filter((x) => x.type === "output_text").map((x) => x.text ?? "").join(""));
       return { text, usage: { input: out.usage?.input_tokens ?? 0, cached: out.usage?.input_tokens_details?.cached_tokens ?? 0, output: out.usage?.output_tokens ?? 0 } };
     },
   };
