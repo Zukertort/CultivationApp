@@ -8,3 +8,4 @@ export * from "./prompt.js";
 export * from "./check.js";
 export * from "./chronicle.js";
 export * from "./server-error.js";
+export * from "./shelf.js";
