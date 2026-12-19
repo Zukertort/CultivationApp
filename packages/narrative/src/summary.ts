@@ -4,7 +4,7 @@
  * Golden tickets, scales and wings count as Body: only the Lion's tickets
  * bring them.
  */
-import { SCRIPTURES, classGroup, hallOfFame, poseStatus, RULES_V1, type CultivatorState, type RulesConfig } from "@cultivation/rules";
+import { SCRIPTURES, classGroup, hallOfFame, periodKey, poseStatus, RULES_V1, type CultivatorState, type RulesConfig } from "@cultivation/rules";
 import { scriptureTitle } from "./facts.js";
 import { localDate, readable, realmName, type Sharing } from "./paths.js";
 
@@ -96,6 +96,16 @@ export function summarize(s: CultivatorState, sharing: Sharing, rules: RulesConf
     };
   }
   return out;
+}
+
+/**
+ * The Nascent Soul tribulation the spirit quotes (rulings 96, 267): in the week of the first breakthrough into Spirit
+ * Realm, the last one conquered in Nascent Soul; null in every other week. Found here, not left for the LLM to notice.
+ */
+export function spiritQuote(s: CultivatorState, week: number): string | null {
+  const entry = s.progress.steps.find((x) => x.kind === "breakthrough" && x.realm === "spirit_realm");
+  if (!entry || entry.repented || periodKey("week", entry.at, s.tzOffsetMinutes) !== week) return null;
+  return hallOfFame(s).entries.find((t) => t.realm === "nascent_soul")?.title ?? null;
 }
 
 export interface ScriptureStatus {

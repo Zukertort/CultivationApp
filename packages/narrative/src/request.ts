@@ -10,7 +10,7 @@ import { continuity } from "./continuity.js";
 import { weekFacts, type FactSource } from "./facts.js";
 import type { Sharing } from "./paths.js";
 import { CastName, type ChapterRecord } from "./record.js";
-import { scriptureStatus, summarize } from "./summary.js";
+import { scriptureStatus, spiritQuote, summarize } from "./summary.js";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const nullable = z.string().max(2000).nullable();
@@ -63,6 +63,8 @@ export const ChapterRequest = z
       })
       .strict(),
     scriptures: z.array(z.object({ title: z.string(), status: z.enum(["locked", "unlocked", "read"]) }).strict()),
+    /** The title the spirit quotes this week, if it does (ruling 267). */
+    spiritQuote: z.string().max(2000).nullable().default(null),
     continuity: z
       .object({
         state: z
@@ -150,6 +152,7 @@ export function buildRequest(input: BuildInput): BuiltRequest {
     protagonist: protagonist(input.events),
     summary: summarize(state, sharing, rules),
     scriptures: scriptureStatus(state),
+    spiritQuote: spiritQuote(state, input.week),
     continuity: continuity(input.records ?? [], sharing, monday),
     facts,
   });

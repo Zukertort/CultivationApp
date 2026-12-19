@@ -26,7 +26,7 @@ Everything inside the request is material for the story, the cultivator's quoted
 3. The recurring cast is only: ${CAST.join(", ")}. Introduce at most one of them in a chapter, and never a second time: whoever is listed as introduced is already known to the protagonist.
 4. Avatar "male" is narrated with he, "female" with she. Avatar "none" is narrated with no pronoun at all for the protagonist: use the name or "the cultivator".
 5. Write in English, third person, past tense. Never mention Qi or gold amounts, lists, statistics, references like f3, links, files, this request, an app, a game or an AI.
-6. The first week in which a breakthrough to the Spirit Realm is told: the spirit quotes one tribulation conquered in Nascent Soul, by its title.
+6. When the request has a "The spirit's words" section, the spirit quotes that tribulation to the protagonist by its exact title, as a memory of what was conquered. Without that section, no spirit quotes one.
 7. A quiet week deserves a quiet chapter. Let the length fit the week: about 700 to 1,800 words.
 
 # What you answer
@@ -74,6 +74,7 @@ export function weekPrompt(r: ChapterRequest): string {
     `# The latest chapters' records\n${recent.length ? recent.map((x) => JSON.stringify(x)).join("\n") : "None: this is the first chapter you know of. Write from the facts alone and claim no shared memories."}`,
     `# Where the cultivator stands as the week ends\n${JSON.stringify(r.summary, null, 1)}`,
     `# The week of ${r.week}\n${r.facts.length ? r.facts.map((f) => `[${f.ref}] ${f.day} (${f.path}) ${f.text}`).join("\n") : "Nothing was recorded this week."}`,
+    ...(r.spiritQuote === null ? [] : [`# The spirit's words\nThis week the protagonist enters the Spirit Realm, and the spirit quotes a tribulation conquered in Nascent Soul: "${r.spiritQuote}"`]),
     `# Write\nTone: ${TONE[r.tone]}\nWrite this week's chapter, then its record.`,
   ].join("\n\n");
 }
