@@ -16,6 +16,7 @@
     "land": "node scripts/gate.mjs land",
     "sim": "pnpm --filter @cultivation/sim start",
     "narrative": "pnpm --filter @cultivation/narrative-tools",
+    "blind": "pnpm --filter @cultivation/server blind",
     "sim:ascent": "pnpm --filter @cultivation/sim ascent",
     "sim:qi-pace": "pnpm --filter @cultivation/sim qi-pace"
   },

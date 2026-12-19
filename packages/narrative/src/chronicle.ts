@@ -4,6 +4,8 @@
  * request is test or real follows from the same identity, so no setting can
  * get it wrong. Anything not known to be a scenario counts as real.
  */
+import { parseEvent, type GameEvent } from "@cultivation/schema";
+
 export const CHRONICLE_ROOT = "chronicle";
 export const DEV_CHRONICLE_ROOT = "chronicle-dev";
 
@@ -20,6 +22,13 @@ const safe = (id: string) => {
 
 export function logSource(database: string): "test" | "real" {
   return /-scenario\.db$/.test(database) ? "test" : "real";
+}
+
+/** An exported log's events and whether it is a test or a real one; an export that doesn't name its database is real. */
+export function readExport(file: unknown): { events: GameEvent[]; source: "test" | "real" } {
+  const { database, events } = (Array.isArray(file) ? { events: file } : (file ?? {})) as { database?: unknown; events?: unknown };
+  if (!Array.isArray(events)) throw new TypeError("not a cultivation log");
+  return { events: events.map(parseEvent), source: typeof database === "string" ? logSource(database) : "real" };
 }
 
 export function chronicleIdentity(log: { database: string; logId: string; journey: number }): ChronicleIdentity {

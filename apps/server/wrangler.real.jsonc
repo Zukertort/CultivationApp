@@ -1,0 +1,16 @@
+// The Worker for real chapters (ruling 289): it refuses test data, and real logs too until
+// APPROVED_FOR_REAL in src/llm.ts names its model. Not deployed yet: LLM_PROVIDER and LLM_MODEL
+// wait for the blind test. Its secrets (SERVER_TOKEN, another than the test server's, and the
+// provider's key) are set with `wrangler secret`, never written here.
+//   pnpm exec wrangler deploy --config wrangler.real.jsonc
+{
+  "name": "cultivation-chronicle",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "send_metrics": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "vars": { "ACCEPTS": "real" }
+}

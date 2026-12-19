@@ -75,6 +75,8 @@ pnpm sim         # run the economy simulator
 pnpm sim:ascent  # the climb through Immortal (about 25 minutes, outside pnpm sim)
 pnpm sim:qi-pace # search the realm Qi multipliers (ruling 212, about 5 minutes)
 pnpm narrative preview --scenario core-mid --share body   # what the storyteller would receive (or an exported log)
+pnpm narrative toggles   # the privacy toggles on every scenario, offline (about a minute)
+pnpm blind --scenario core-mid   # the finalists' blind test; sends only with --send, real logs only once approved (docs/llm-policies.md)
 pnpm --filter @cultivation/mobile check:release   # architecture check, release bundles, web smoke test
 cd apps/mobile && pnpm exec expo start             # Metro for the phone's development build (--web for the browser)
 ```

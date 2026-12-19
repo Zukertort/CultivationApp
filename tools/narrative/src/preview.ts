@@ -16,10 +16,10 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { ChapterTone, parseEvent, type GameEvent } from "@cultivation/schema";
+import { ChapterTone, type GameEvent } from "@cultivation/schema";
 import { periodKey, weekFromMonday } from "@cultivation/rules";
 import { SCENARIOS } from "@cultivation/scenarios";
-import { ChapterRecord, buildRequest, chapterFiles, checkAnswer, isCpuLimit, logSource, privateTerms, serverFailure, systemPrompt, weekPrompt } from "@cultivation/narrative";
+import { ChapterRecord, buildRequest, chapterFiles, checkAnswer, isCpuLimit, privateTerms, readExport, serverFailure, systemPrompt, weekPrompt } from "@cultivation/narrative";
 
 function fail(message: string): never {
   console.error(message);
@@ -49,10 +49,7 @@ function load(): { events: GameEvent[]; source: "test" | "real" } {
     const tzOffsetMinutes = -new Date().getTimezoneOffset();
     return { events: [...scenario.build({ today: new Date().setHours(0, 0, 0, 0), tzOffsetMinutes, userId: "preview" })], source: "test" };
   }
-  const file = JSON.parse(readFileSync(path(positionals[0] ?? fail("Give an exported log or --scenario <id>.")), "utf8")) as { database?: string; events?: unknown[] } | unknown[];
-  const list = Array.isArray(file) ? file : (file.events ?? fail("Not a cultivation log."));
-  // An export without a database name counts as real.
-  return { events: list.map(parseEvent), source: Array.isArray(file) ? "real" : logSource(file.database ?? "") };
+  return readExport(JSON.parse(readFileSync(path(positionals[0] ?? fail("Give an exported log or --scenario <id>.")), "utf8")));
 }
 
 const { events, source } = load();
