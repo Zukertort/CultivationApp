@@ -66,12 +66,8 @@ function schedule(s: TaskSchedule, tz: number): string {
   return s.kind === "once" ? `due ${localDate(s.deadline, tz)}` : `to repeat ${s.count} time${s.count === 1 ? "" : "s"} a ${s.per}`;
 }
 
-function evidence(list: readonly ClaimEvidence[] | undefined): string {
-  if (!list?.length) return "without evidence";
-  const kinds = new Map<string, number>();
-  for (const x of list) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + 1);
-  return `with evidence (${[...kinds].map(([k, n]) => `${n} ${k}${n === 1 ? "" : "s"}`).join(", ")})`;
-}
+/** Said only when there is some: told of its absence, the storyteller dwells on it (ruling 299). */
+const proof = (list: readonly ClaimEvidence[] | undefined) => (list?.length ? ", with proof to show" : "");
 
 const taskName = (s: CultivatorState, id: string) => q(s.main.tasks[id]?.name ?? "a task");
 const questName = (s: CultivatorState, id: string) => q(s.main.quests[id]?.name ?? "a quest");
@@ -156,13 +152,13 @@ const TELL: { [T in GameEventType]: Teller<T> } = {
 
   // Body
   BodyActivityDefined: ({ e }) => body(`Took up the ${e.kind} ${q(e.name)}.`),
-  BodyActivityLogged: ({ e, after }) => body(`Completed the ${after.activities[e.activityId]?.kind ?? "exercise"} ${q(after.activities[e.activityId]?.name ?? "training")}.`),
+  BodyActivityLogged: ({ e, after }) => body(`Trained: ${q(after.activities[e.activityId]?.name ?? "an exercise")}.`),
   SkillDefined: ({ e }) => body(`Set out to master the skill ${q(e.name)}, with the ranks ${e.ranks.map(q).join(", ")}.`),
   SkillRankAchieved: ({ e, after }) => {
     const k = after.skills[e.skillId];
     if (!k) return [];
     const mastered = e.rankIndex === k.ranks.length - 1;
-    return body(`Reached the rank ${q(k.ranks[e.rankIndex] ?? "")} in the skill ${q(k.name)}${mastered ? ", its mastery" : ""}, ${evidence(e.evidence ? [e.evidence] : [])}.`);
+    return body(`Reached the rank ${q(k.ranks[e.rankIndex] ?? "")} in the skill ${q(k.name)}${mastered ? ", its mastery" : ""}${proof(e.evidence ? [e.evidence] : [])}.`);
   },
   CompanionPetted: () => body("Spent a moment petting the companion."),
   RouletteSpun: ({ e, after }) =>
@@ -245,12 +241,12 @@ const TELL: { [T in GameEventType]: Teller<T> } = {
     {
       path: "main",
       tribulationId: e.tribulationId,
-      text: `Swore to have passed the tribulation ${tribulation(after, e.tribulationId)}, ${evidence(e.evidence)}${after.tribulations.items[e.tribulationId]?.completedAt == null ? "; it still awaits its completion in Qi" : "; it is completed"}.`,
+      text: `Swore to have passed the tribulation ${tribulation(after, e.tribulationId)}${proof(e.evidence)}${after.tribulations.items[e.tribulationId]?.completedAt == null ? "; it still awaits its completion in Qi" : "; it is completed"}.`,
     },
     ...potion(e.drop),
     ...classDrop(after, e.classDrop, e.classDropLegendary),
   ],
-  TribulationEvidenceAdded: ({ e, after }) => [{ path: "main", tribulationId: e.tribulationId, text: `Added proof to the conquered tribulation ${tribulation(after, e.tribulationId)}, ${evidence(e.evidence)}.` }],
+  TribulationEvidenceAdded: ({ e, after }) => [{ path: "main", tribulationId: e.tribulationId, text: `Added proof to the conquered tribulation ${tribulation(after, e.tribulationId)}.` }],
   TribulationDropRolled: ({ e }) => (e.drop === "none" ? [] : main(`Fortune gave a ${readable(e.drop)} for a passed tribulation.`)),
   TribulationCompleted: ({ e, after }) => [{ path: "main", tribulationId: e.tribulationId, text: `Completed the passed tribulation ${tribulation(after, e.tribulationId)} by paying its Qi.` }],
   NascentSoulLocked: ({ after }) => main(`Sealed the set of tribulations of the ${realmName(after.main.realm)} realm.`),

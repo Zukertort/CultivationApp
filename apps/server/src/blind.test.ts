@@ -103,6 +103,14 @@ describe("the blind test (rulings 273, 289)", () => {
     expect(key.map((k) => [k.model, k.label]).sort()).toEqual([["grok-4.7", "A"], ["grok-4.7", "B"]]);
   });
 
+  it("asks Grok at the effort named, low when none is", async () => {
+    const fetcher = upstream();
+    const grok = FINALISTS[2];
+    const { key } = await run({ fetcher, finalists: [{ ...grok, effort: "medium" }, grok] });
+    expect(fetcher.mock.calls.map(([, init]) => (JSON.parse(init!.body as string) as { reasoning: object }).reasoning)).toEqual([{ effort: "medium" }, { effort: "low" }]);
+    expect(key.map((k) => k.effort)).toEqual(["medium", undefined]);
+  });
+
   it("goes on without one that fails, and notes what the phone would refuse", async () => {
     const text = (m: string) => (m === "grok-4.7" ? new Response("", { status: 503 }) : m === "kimi-k3.1-pro" ? `# No record\n\n${"words ".repeat(60)}` : chapter(m));
     const { chapters, key } = await run({ fetcher: upstream(text) });

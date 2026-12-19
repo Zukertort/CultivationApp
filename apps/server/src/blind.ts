@@ -8,9 +8,9 @@
 import { RECORD_MARK, checkAnswer, type ChapterRequest, type PrivateTerm } from "@cultivation/narrative";
 import { createApp } from "./app.js";
 import type { Bible } from "./bible.js";
-import { APPROVED_FOR_REAL, FINALISTS, pickProvider, type LlmEnv, type Usage } from "./llm.js";
+import { APPROVED_FOR_REAL, FINALISTS, pickProvider, type Effort, type LlmEnv, type Usage } from "./llm.js";
 
-export type Finalist = (typeof FINALISTS)[number];
+export type Finalist = (typeof FINALISTS)[number] & { effort?: Effort };
 
 export interface BlindInput {
   request: ChapterRequest;
@@ -29,6 +29,7 @@ export interface KeyEntry {
   model: string;
   /** Null when there is no chapter to read. */
   label: string | null;
+  effort?: Effort;
   seconds: number;
   usage: Usage | null;
   /** Why there is no chapter, or what the phone's check would refuse. */
@@ -56,10 +57,10 @@ export async function runBlind({ request, terms, finalists, keys, bible, roll, f
       const res = await app.request(
         "/v1/chapter",
         { method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify(request) },
-        { ...keys, SERVER_TOKEN: TOKEN, ACCEPTS: request.source, LLM_PROVIDER: f.provider, LLM_MODEL: f.model },
+        { ...keys, SERVER_TOKEN: TOKEN, ACCEPTS: request.source, LLM_PROVIDER: f.provider, LLM_MODEL: f.model, ...(f.effort ? { LLM_EFFORT: f.effort } : {}) },
       );
       const out = (await res.json()) as { answer?: string; usage?: Usage; error?: string; reason?: string };
-      const entry = { name: f.name, model: f.model, seconds: Math.round((Date.now() - start) / 1000), usage: out.usage ?? null };
+      const entry = { name: f.name, model: f.model, ...(f.effort ? { effort: f.effort } : {}), seconds: Math.round((Date.now() - start) / 1000), usage: out.usage ?? null };
       if (!out.answer) return { text: null, entry: { ...entry, trouble: `no chapter: ${out.reason ?? out.error ?? res.status}` } };
       const checked = checkAnswer({ answer: out.answer, request, terms });
       // A chapter the phone would refuse can still be judged as writing, without its record; the key says what was wrong.

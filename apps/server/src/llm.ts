@@ -58,6 +58,10 @@ export class UnconfiguredError extends Error {}
 export interface LlmEnv {
   LLM_PROVIDER?: string;
   LLM_MODEL?: string;
+  /** Grok's reasoning effort. */
+  LLM_EFFORT?: string;
+  /** The fake provider's thinking time, for measuring waits. */
+  FAKE_SECONDS?: string;
   /** The free tier's key: test data only, for good. */
   GEMINI_API_KEY?: string;
   /** A key of a project with billing on: Google's paid terms. */
@@ -68,12 +72,13 @@ export interface LlmEnv {
 }
 
 /** Answers without calling anyone: local work, tests and CPU measurements (it encodes the prompt as a real call would). */
-function fake(model: string): Provider {
+function fake(model: string, seconds: number): Provider {
   return {
     id: "fake",
     model,
     testOnly: true,
     async generate({ system, user }) {
+      if (seconds > 0) await new Promise((done) => setTimeout(done, seconds * 1000));
       const bytes = new TextEncoder().encode(JSON.stringify({ system, user })).length;
       const prose = "The lamps of the courtyard were still burning when the cultivator set the brush down and listened to the rain. ".repeat(6);
       const record = { characters: [], facts: [{ text: "It rained on the courtyard.", paths: ["main"], refs: [] }], tells: [] };
@@ -85,12 +90,17 @@ function fake(model: string): Provider {
 /** Thoughts included where the provider counts them: far above any chapter, low enough to bound a runaway. */
 const MAX_OUTPUT = 32_768;
 
+export const EFFORTS = ["low", "medium", "high"] as const;
+export type Effort = (typeof EFFORTS)[number];
+const effortOf = (x: string | undefined): Effort => EFFORTS.find((e) => e === x) ?? "low";
+
 interface Call {
   id: string;
   model: string;
   key: string;
   fetcher: typeof fetch;
   testOnly: boolean;
+  effort: Effort;
 }
 
 /** Posts with the key in a header and reads the JSON; a failure keeps its status only. */
@@ -127,14 +137,14 @@ function anthropic(call: Call): Provider {
 }
 
 /** Grok's Responses API. `store: false`: the answer isn't kept for later turns; the 30-day audit copy is the account's setting. Low
- * effort: medium and high (its default) took 190 to over 240 seconds, past the server's limit; low about 60 (ruling 298). */
+ * effort unless LLM_EFFORT says otherwise: about a minute, where medium and high (its own default) take three or more (ruling 298). */
 function xai(call: Call): Provider {
   return {
     id: call.id,
     model: call.model,
     testOnly: call.testOnly,
     async generate({ system, user }, signal) {
-      const body = { model: call.model, store: false, reasoning: { effort: "low" }, max_output_tokens: MAX_OUTPUT, input: [{ role: "system", content: system }, { role: "user", content: user }] };
+      const body = { model: call.model, store: false, reasoning: { effort: call.effort }, max_output_tokens: MAX_OUTPUT, input: [{ role: "system", content: system }, { role: "user", content: user }] };
       const out = (await ask(call, "https://api.grok.com/v1/responses", {}, body, signal)) as {
         status?: string;
         incomplete_details?: { reason?: string } | null;
@@ -228,11 +238,11 @@ const PAID = { anthropic, xai, moonshot, "gemini-paid": gemini } as const;
 
 export function pickProvider(env: LlmEnv, fetcher: typeof fetch = fetch, approved: readonly string[] = APPROVED_FOR_REAL): Provider {
   const go: typeof fetch = (...a) => fetcher(...a);
-  if (env.LLM_PROVIDER === "fake") return fake(env.LLM_MODEL ?? "fake");
-  if (env.LLM_PROVIDER === "gemini" && env.GEMINI_API_KEY) return gemini({ id: "gemini", model: env.LLM_MODEL ?? "gemini-3.8-flash", key: env.GEMINI_API_KEY, fetcher: go, testOnly: true });
+  if (env.LLM_PROVIDER === "fake") return fake(env.LLM_MODEL ?? "fake", Number(env.FAKE_SECONDS) || 0);
+  if (env.LLM_PROVIDER === "gemini" && env.GEMINI_API_KEY) return gemini({ id: "gemini", model: env.LLM_MODEL ?? "gemini-3.8-flash", key: env.GEMINI_API_KEY, fetcher: go, testOnly: true, effort: "low" });
   // A paid provider answers only as one of the finalists, so the model approved is the model asked.
   const f = FINALISTS.find((x) => x.provider === env.LLM_PROVIDER && x.model === env.LLM_MODEL);
   const key = f && env[f.key];
   if (!f || !key) throw new UnconfiguredError();
-  return PAID[f.provider]({ id: f.provider, model: f.model, key, fetcher: go, testOnly: !approved.includes(f.model) });
+  return PAID[f.provider]({ id: f.provider, model: f.model, key, fetcher: go, testOnly: !approved.includes(f.model), effort: effortOf(env.LLM_EFFORT) });
 }

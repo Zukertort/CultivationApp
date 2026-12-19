@@ -37,7 +37,7 @@ export interface Deps {
 const accepts = (env: Env, p: Provider): "test" | "real" => (env.ACCEPTS === "real" && !p.testOnly ? "real" : "test");
 
 const MAX_BODY = 2_000_000;
-const LLM_TIMEOUT_MS = 240_000;
+const LLM_TIMEOUT_MS = 360_000;
 
 /** Equal-time comparison: both sides are hashed first, so neither length nor content shows. */
 async function sameToken(a: string, b: string): Promise<boolean> {
