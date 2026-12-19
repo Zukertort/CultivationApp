@@ -8,7 +8,8 @@
     "test": "vitest run",
     "start": "tsx --env-file-if-exists=.dev.vars src/node.ts",
     "blind": "tsx --env-file-if-exists=.dev.vars src/blind-cli.ts",
-    "deploy:test": "wrangler deploy"
+    "deploy:test": "wrangler deploy",
+    "deploy:real": "wrangler deploy --config wrangler.real.jsonc"
   },
   "dependencies": {
     "@cultivation/narrative": "workspace:*",

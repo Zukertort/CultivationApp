@@ -34,7 +34,21 @@ pnpm deploy:test
 pnpm exec wrangler secret bulk .dev.vars       # after a secret changes
 ```
 
-Changing the lore bible means deploying again: it is bundled into the Worker.
+## Deploy the Worker for real chapters
+
+`cultivation-chronicle` (`wrangler.real.jsonc`, ruling 301) takes real logs
+only, with Grok. Its own address and token are in `.real-server.env` (ignored
+by git, like `.dev.vars`): the cultivator types them into the phone's Settings.
+
+```sh
+pnpm deploy:real
+```
+
+Its secrets, `SERVER_TOKEN` and `XAI_API_KEY`, stay as set. Never send it
+`.dev.vars` whole: that would give it the test server's token.
+
+Changing the lore bible or the contract means deploying both again: they are
+bundled into the Worker.
 Wrangler is pinned to the last version that runs on Node 22.18.
 
 ## Later
