@@ -93,8 +93,8 @@ if (o.send) {
   };
   const info = await fetch(`${base}/v1/provider`, { headers });
   const about = await read(info);
-  const p = JSON.parse(about) as { provider: string; model: string; testOnly: boolean };
-  if (p.testOnly && source !== "test") fail(`Not sent: ${p.provider} is test-only and this is a real log.`);
+  const p = JSON.parse(about) as { provider: string; model: string; accepts: "test" | "real" };
+  if (p.accepts !== source) fail(`Not sent: this server takes ${p.accepts} logs only and this is a ${source} one.`);
   console.log(`Asking ${p.provider} (${p.model})...\n`);
   const start = Date.now();
   const res = await fetch(`${base}/v1/chapter`, { method: "POST", headers, body: JSON.stringify(request) });

@@ -70,6 +70,11 @@ export function unwrittenWeeks(s: CultivatorState, at: number): string[] {
   return out;
 }
 
+/** The tone rolled for a chapter nobody picked one for (ruling 261), from a uniform u in [0, 1): each as likely. */
+export function chapterToneOutcome(u: number): ChapterTone {
+  return u < 1 / 3 ? "pep_talk" : u < 2 / 3 ? "heroic" : "mocking";
+}
+
 /** One chapter per week, from the Monday after it (ruling 261), never rewritten (262), in week order (286). */
 export function onChapterWritten(s: CultivatorState, e: EventOf<"ChapterWritten">): void {
   const week = weekFromMonday(e.week);

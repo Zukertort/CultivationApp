@@ -80,19 +80,6 @@ export async function writeAdmin(on: boolean): Promise<void> {
   await withDevDb((db) => db.runAsync("INSERT INTO kv (key, value) VALUES ('admin', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [on ? "1" : "0"]).then(() => {}));
 }
 
-/** When the test server hit its CPU limit, and the status it gave, newest last (ruling 287). */
-export async function readCpuLimits(): Promise<{ at: number; status: number }[]> {
-  return withDevDb(async (db) => {
-    const row = await db.getFirstAsync<{ value: string }>("SELECT value FROM kv WHERE key = 'cpu_limits'");
-    return row ? (JSON.parse(row.value) as { at: number; status: number }[]) : [];
-  });
-}
-
-export async function noteCpuLimit(status: number): Promise<void> {
-  const all = [...(await readCpuLimits()), { at: Date.now(), status }].slice(-100);
-  await withDevDb((db) => db.runAsync("INSERT INTO kv (key, value) VALUES ('cpu_limits', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [JSON.stringify(all)]).then(() => {}));
-}
-
 function withScenarioDb<T>(f: (db: SQLiteDatabase) => Promise<T>): Promise<T> {
   assertScenarioDb(SCENARIO_DB);
   return serial(async () => {
