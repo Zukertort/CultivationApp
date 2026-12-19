@@ -55,6 +55,19 @@ describe("the privacy filter (rulings 262, 265)", () => {
     );
   });
 
+  it("has the spirit quote a Nascent Soul tribulation in the week Spirit Realm is entered, and only then (ruling 267)", () => {
+    const log = scenario("spirit-realm");
+    const sharing = { body: false, soul: false };
+    const built = weeksOf(log).map((week) => buildRequest({ events: log, week, tone: "heroic", source: "test", sharing }).request);
+    const quoting = built.filter((r) => r.spiritQuote !== null);
+    expect(quoting).toHaveLength(1);
+    const r = quoting[0]!;
+    expect(r.summary.realm).toBe("Spirit Realm");
+    expect(r.summary.conquered.find((t) => t.title === r.spiritQuote)?.realm).toBe("Nascent Soul");
+    expect(weekPrompt(r)).toContain(`"${r.spiritQuote}"`);
+    expect(built.filter((x) => weekPrompt(x).includes("# The spirit's words"))).toHaveLength(1);
+  });
+
   it("tells a cross-tagged task as a Main event only, its description with Soul", () => {
     const week = periodKey("week", canary[0]!.at, CANARY_TZ);
     const main = weekFacts(canary, week, { body: false, soul: false }).facts.map((f) => f.text).join("\n");

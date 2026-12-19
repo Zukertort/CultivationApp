@@ -101,6 +101,51 @@ export interface Habits {
 /** Tribulation id prefixes by set realm. */
 const SET_TAG: Partial<Record<Realm, string>> = { nascent_soul: "ns", spirit_realm: "sr", void_god: "vg", golden_god: "gg", true_god: "tg", sovereign: "sv" };
 
+/** What the personas' tribulations are called: a test chapter should read like a life, not like "fe47" (ruling 296). */
+const TRIALS: Record<string, readonly [title: string, criteria: string][]> = {
+  fe: [
+    ["The First Placement Exam", "Pass the placement exam with at least 70%"],
+    ["A Month Without a Skipped Lesson", "Finish every lesson of the month's plan"],
+    ["The Beginner's Certificate", "Earn the beginner's certificate"],
+    ["The Open Workbook", "Solve the whole first workbook without the answers"],
+  ],
+  cf: [
+    ["The Intermediate Exam", "Pass the intermediate exam"],
+    ["The First Project Shown to Others", "Present a finished project to at least five people"],
+    ["One Hundred Solved Problems", "Solve one hundred problems of the intermediate book"],
+    ["The Study Circle", "Lead four meetings of a study group"],
+    ["The Long Essay", "Finish and publish a 3,000-word essay"],
+    ["The Winter Course", "Complete the winter course and its final test"],
+  ],
+  ns: [
+    ["The Advanced Certificate", "Pass the advanced certification exam"],
+    ["A Talk Before Strangers", "Give a 20-minute talk at a local meetup"],
+    ["The Work That Was Accepted", "Have a piece of work accepted by an outside reviewer"],
+    ["Teaching the First Student", "Teach one person for two months, to their own exam"],
+  ],
+  sr: [
+    ["The Bridge Between Two Fields", "Finish a project that needs both disciplines"],
+    ["The Second Discipline's Exam", "Pass an exam in the second discipline"],
+    ["The Commission", "Deliver paid work to a client's approval"],
+    ["The Open Course", "Publish a free course of ten lessons"],
+  ],
+};
+const LATER: readonly [title: string, criteria: string][] = [
+  ["The Year's Great Work", "Finish the year's main project"],
+  ["The Outside Judges", "Submit work to a competition or journal"],
+  ["The Apprentice's Success", "Guide a student to their own certificate"],
+  ["The Unfamiliar Ground", "Complete a project in a field never tried before"],
+];
+const ROMAN = ["", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"];
+
+/** The nth tribulation declared with a prefix; names that come round again are numbered. */
+function trial(prefix: string, n: number): { title: string; criteria: string } {
+  const list = TRIALS[prefix] ?? LATER;
+  const [title, criteria] = list[n % list.length]!;
+  const round = Math.floor(n / list.length);
+  return { title: title + (ROMAN[round] ?? ` ${round + 1}`), criteria };
+}
+
 interface Plan {
   passDay: number;
   failedOnce: boolean;
@@ -108,11 +153,15 @@ interface Plan {
 
 export function tribulationPlan(h: Habits) {
   const plans = new Map<string, Plan>();
+  const named = new Map<string, number>();
   let switched = false;
   let revivalDay: number | null = null;
   const declare = (c: Cultivator, id: string, day: number, days: number, passDay: number) => {
     const at = c.at(day, 22);
-    if (c.now("TribulationDeclared", at, { tribulationId: id, title: id, criteria: `Pass ${id}`, deadline: at + days * DAY })) {
+    const prefix = /^[a-z]+/.exec(id)![0];
+    const n = named.get(prefix) ?? 0;
+    if (c.now("TribulationDeclared", at, { tribulationId: id, ...trial(prefix, n), deadline: at + days * DAY })) {
+      named.set(prefix, n + 1);
       plans.set(id, { passDay, failedOnce: false });
     }
   };

@@ -22,6 +22,7 @@ export const SAMPLE: ChapterRequest = {
     soul: { area: "x", color: "x", demons: [{ name: "x", state: "strong" }], practices: ["x"] },
   },
   scriptures: [{ title: "x", status: "read" }],
+  spiritQuote: "t",
   continuity: {
     state: { introductions: [{ character: "Shen Mu", week }], relationships: [{ character: "Shen Mu", ...entry }], places: [{ name: "x", ...entry }], openThreads: [{ id: "x", ...entry }] },
     recent: [{ week, tone: "heroic", characters: [{ name: "Shen Mu", interaction: "x" }], facts: ["x"], recommendations: [{ by: null, text: "x" }] }],
