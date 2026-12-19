@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "preview": "tsx --env-file-if-exists=../../apps/server/.dev.vars src/preview.ts",
+    "toggles": "tsx src/toggles.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

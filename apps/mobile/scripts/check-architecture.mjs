@@ -64,7 +64,7 @@ const ALLOWED = {
   rules: ["@cultivation/schema"],
   narrative: ["@cultivation/schema", "@cultivation/rules"],
   scenarios: ["@cultivation/schema", "@cultivation/rules"],
-  server: ["@cultivation/schema", "@cultivation/rules", "@cultivation/narrative"],
+  server: ["@cultivation/schema", "@cultivation/rules", "@cultivation/scenarios", "@cultivation/narrative"],
   "narrative-tools": ["@cultivation/schema", "@cultivation/rules", "@cultivation/scenarios", "@cultivation/narrative"],
   sim: ["@cultivation/schema", "@cultivation/rules", "@cultivation/scenarios"],
 };

@@ -58,7 +58,13 @@ export class UnconfiguredError extends Error {}
 export interface LlmEnv {
   LLM_PROVIDER?: string;
   LLM_MODEL?: string;
+  /** The free tier's key: test data only, for good. */
   GEMINI_API_KEY?: string;
+  /** A key of a project with billing on: Google's paid terms. */
+  GEMINI_PAID_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
+  XAI_API_KEY?: string;
+  MOONSHOT_API_KEY?: string;
 }
 
 /** Answers without calling anyone: local work, tests and CPU measurements (it encodes the prompt as a real call would). */
@@ -76,18 +82,120 @@ function fake(model: string): Provider {
   };
 }
 
+/** Thoughts included where the provider counts them: far above any chapter, low enough to bound a runaway. */
+const MAX_OUTPUT = 32_768;
+
+interface Call {
+  id: string;
+  model: string;
+  key: string;
+  fetcher: typeof fetch;
+  testOnly: boolean;
+}
+
+/** Posts with the key in a header and reads the JSON; a failure keeps its status only. */
+async function ask({ key, fetcher }: Call, url: string, headers: Record<string, string>, body: object, signal: AbortSignal): Promise<unknown> {
+  const res = await fetcher(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}`, ...headers }, body: JSON.stringify(body), signal });
+  if (!res.ok) {
+    await res.body?.cancel();
+    throw new LlmError(reasonOf(res.status), res.status);
+  }
+  return res.json();
+}
+
+/** A stop word of theirs as an error: never their text. */
+const cutShort = (why: string | null | undefined, refused: boolean) => new LlmError(refused ? "safety_block" : "other", why?.toUpperCase());
+
+/** Claude's Messages API. */
+function anthropic(call: Call): Provider {
+  return {
+    id: call.id,
+    model: call.model,
+    testOnly: call.testOnly,
+    async generate({ system, user }, signal) {
+      const body = { model: call.model, max_tokens: MAX_OUTPUT, system, messages: [{ role: "user", content: user }] };
+      const out = (await ask(call, "https://api.anthropic.com/v1/messages", { "anthropic-version": "2026-10-21" }, body, signal)) as {
+        content?: { type: string; text?: string }[];
+        stop_reason?: string;
+        usage?: { input_tokens?: number; cache_read_input_tokens?: number; output_tokens?: number };
+      };
+      if (out.stop_reason !== "end_turn") throw cutShort(out.stop_reason, out.stop_reason === "refusal");
+      const text = (out.content ?? []).filter((b) => b.type === "text").map((b) => b.text ?? "").join("");
+      return { text, usage: { input: out.usage?.input_tokens ?? 0, cached: out.usage?.cache_read_input_tokens ?? 0, output: out.usage?.output_tokens ?? 0 } };
+    },
+  };
+}
+
+/** Grok's Responses API. `store: false`: the answer isn't kept for later turns; the 30-day audit copy is the account's setting. */
+function xai(call: Call): Provider {
+  return {
+    id: call.id,
+    model: call.model,
+    testOnly: call.testOnly,
+    async generate({ system, user }, signal) {
+      const body = { model: call.model, store: false, max_output_tokens: MAX_OUTPUT, input: [{ role: "system", content: system }, { role: "user", content: user }] };
+      const out = (await ask(call, "https://api.grok.com/v1/responses", {}, body, signal)) as {
+        status?: string;
+        incomplete_details?: { reason?: string } | null;
+        output?: { type: string; content?: { type: string; text?: string }[] }[];
+        usage?: { input_tokens?: number; input_tokens_details?: { cached_tokens?: number }; output_tokens?: number };
+      };
+      const parts = (out.output ?? []).filter((x) => x.type === "message").flatMap((x) => x.content ?? []);
+      const refused = parts.some((x) => x.type === "refusal") || out.incomplete_details?.reason === "content_filter";
+      if (out.status !== "completed" || refused) throw cutShort(out.incomplete_details?.reason ?? out.status, refused);
+      const text = parts.filter((x) => x.type === "output_text").map((x) => x.text ?? "").join("");
+      return { text, usage: { input: out.usage?.input_tokens ?? 0, cached: out.usage?.input_tokens_details?.cached_tokens ?? 0, output: out.usage?.output_tokens ?? 0 } };
+    },
+  };
+}
+
+/** Kimi's chat completions. Its default effort is "max", which can outlast the phone's wait. */
+function moonshot(call: Call): Provider {
+  return {
+    id: call.id,
+    model: call.model,
+    testOnly: call.testOnly,
+    async generate({ system, user }, signal) {
+      const body = { model: call.model, reasoning_effort: "high", max_completion_tokens: MAX_OUTPUT, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
+      const out = (await ask(call, "https://api.moonshot.ai/v1/chat/completions", {}, body, signal)) as {
+        choices?: { message?: { content?: string | null }; finish_reason?: string }[];
+        usage?: { prompt_tokens?: number; cached_tokens?: number; completion_tokens?: number };
+      };
+      const c = out.choices?.[0];
+      if (c?.finish_reason !== "stop") throw cutShort(c?.finish_reason, c?.finish_reason === "content_filter");
+      return { text: c.message?.content ?? "", usage: { input: out.usage?.prompt_tokens ?? 0, cached: out.usage?.cached_tokens ?? 0, output: out.usage?.completion_tokens ?? 0 } };
+    },
+  };
+}
+
+/** The blind test's five (ruling 273). Gemini 4 Argon was retired on Dec 15, 2026, in favor of Gemini 4 Carbon. */
+export const FINALISTS = [
+  { provider: "anthropic", model: "claude-opus-5-5", name: "Claude Opus 5.5", key: "ANTHROPIC_API_KEY" },
+  { provider: "anthropic", model: "claude-fable-5-2", name: "Claude Fable 5.2", key: "ANTHROPIC_API_KEY" },
+  { provider: "xai", model: "grok-4.7", name: "Grok 4.7", key: "XAI_API_KEY" },
+  { provider: "moonshot", model: "kimi-k3.1-pro", name: "Kimi K3.1 Pro", key: "MOONSHOT_API_KEY" },
+  { provider: "gemini-paid", model: "gemini-4-carbon", name: "Gemini 4 Carbon", key: "GEMINI_PAID_API_KEY" },
+] as const satisfies readonly { provider: string; model: string; name: string; key: keyof LlmEnv }[];
+
+/**
+ * The models whose data policy the designer has approved for real logs
+ * (rulings 273, 289; the policies: docs/llm-policies.md). In code on purpose:
+ * no server setting can let a real log out. Empty until then.
+ */
+export const APPROVED_FOR_REAL: readonly string[] = [];
+
 interface GeminiAnswer {
   candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
   usageMetadata?: { promptTokenCount?: number; cachedContentTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
 }
 
-/** Gemini's free tier: what is sent may be used by Google, so test data only. */
-function gemini(model: string, key: string, fetcher: typeof fetch): Provider {
+/** Gemini, on the free tier (what is sent may be used by Google, so test data only) or the paid one. */
+function gemini({ id, model, key, fetcher, testOnly }: Call): Provider {
   return {
-    id: "gemini",
+    id,
     model,
-    testOnly: true,
+    testOnly,
     async generate({ system, user }, signal) {
       const res = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
@@ -95,7 +203,7 @@ function gemini(model: string, key: string, fetcher: typeof fetch): Provider {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text: user }] }],
-          generationConfig: { maxOutputTokens: 32_768, thinkingConfig: { thinkingLevel: "low" } },
+          generationConfig: { maxOutputTokens: MAX_OUTPUT, ...(id === "gemini" ? { thinkingConfig: { thinkingLevel: "low" } } : {}) },
         }),
         signal,
       });
@@ -115,8 +223,15 @@ function gemini(model: string, key: string, fetcher: typeof fetch): Provider {
   };
 }
 
-export function pickProvider(env: LlmEnv, fetcher: typeof fetch = fetch): Provider {
+const PAID = { anthropic, xai, moonshot, "gemini-paid": gemini } as const;
+
+export function pickProvider(env: LlmEnv, fetcher: typeof fetch = fetch, approved: readonly string[] = APPROVED_FOR_REAL): Provider {
+  const go: typeof fetch = (...a) => fetcher(...a);
   if (env.LLM_PROVIDER === "fake") return fake(env.LLM_MODEL ?? "fake");
-  if (env.LLM_PROVIDER === "gemini" && env.GEMINI_API_KEY) return gemini(env.LLM_MODEL ?? "gemini-3.8-flash", env.GEMINI_API_KEY, (...a) => fetcher(...a));
-  throw new UnconfiguredError();
+  if (env.LLM_PROVIDER === "gemini" && env.GEMINI_API_KEY) return gemini({ id: "gemini", model: env.LLM_MODEL ?? "gemini-3.8-flash", key: env.GEMINI_API_KEY, fetcher: go, testOnly: true });
+  // A paid provider answers only as one of the finalists, so the model approved is the model asked.
+  const f = FINALISTS.find((x) => x.provider === env.LLM_PROVIDER && x.model === env.LLM_MODEL);
+  const key = f && env[f.key];
+  if (!f || !key) throw new UnconfiguredError();
+  return PAID[f.provider]({ id: f.provider, model: f.model, key, fetcher: go, testOnly: !approved.includes(f.model) });
 }

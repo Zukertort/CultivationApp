@@ -7,16 +7,18 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "start": "tsx --env-file-if-exists=.dev.vars src/node.ts",
+    "blind": "tsx --env-file-if-exists=.dev.vars src/blind-cli.ts",
     "deploy:test": "wrangler deploy"
   },
   "dependencies": {
     "@cultivation/narrative": "workspace:*",
+    "@cultivation/rules": "workspace:*",
+    "@cultivation/scenarios": "workspace:*",
+    "@cultivation/schema": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "hono": "^5.0.3"
   },
   "devDependencies": {
-    "@cultivation/rules": "workspace:*",
-    "@cultivation/scenarios": "workspace:*",
     "@types/node": "^22.0.0",
     "tsx": "^4.20.0",
     "typescript": "^5.8.0",
